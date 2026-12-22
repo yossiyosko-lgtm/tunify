@@ -143,3 +143,14 @@ header > div > a:last-child {
     padding: 0 14px;
   }
 }
+.feedback button {
+  border-radius: 30px;
+  border: 1px solid #ffffff30;
+  padding: 8px 24px;
+  margin: 0 5px 12px;
+}
+.feedback button[aria-pressed="true"] {
+  color: #08150d;
+  background: #1db954;
+  font-weight: 800;
+}

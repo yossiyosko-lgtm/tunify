@@ -12,15 +12,22 @@ export function shuffle(items) {
   }
   return a;
 }
-export function draw(pool, seen, last) {
-  let rest = pool.filter((s) => !seen.includes(s.id));
+export function draw(pool, seen, last, difficulty = "medium", votes = {}) {
+  const used = new Set(seen);
+  let rest = pool.filter((s) => !used.has(s.id));
   if (!rest.length) {
     seen = [];
     rest = pool;
   }
   const varied = rest.filter((s) => s.artist !== last?.artist);
   const fresh = rest.filter((s) => s.id !== last?.id);
-  const song = shuffle(varied.length ? varied : fresh.length ? fresh : rest)[0];
+  const candidates = varied.length ? varied : fresh.length ? fresh : rest;
+  const weights = candidates.map((s) => weight(s, difficulty, votes));
+  let target =
+    (crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32) *
+    weights.reduce((a, b) => a + b, 0);
+  const song =
+    candidates.find((s, i) => (target -= weights[i]) < 0) ?? candidates.at(-1);
   return { song, seen: [...seen, song.id] };
 }
 export function score(outcome, ms, difficulty, wrong, streak, balance) {
@@ -34,4 +41,16 @@ export function score(outcome, ms, difficulty, wrong, streak, balance) {
       Math.min(5, 3 + streak) -
       wrong * 25,
   );
+}
+
+// Four prior observations prevent a single vote from deciding the difficulty.
+export function familiarity(song, votes) {
+  const [yes, n] = votes[song.id] || [0, 0];
+  const prior = song.rank < 12 ? 0.7 : song.rank >= 20 ? 0.3 : 0.5;
+  return (yes + 4 * prior) / (n + 4);
+}
+export function weight(song, difficulty, votes) {
+  const p = familiarity(song, votes);
+  if (difficulty === "medium") return 0.25 + 4 * p * (1 - p);
+  return 0.035 + (difficulty === "easy" ? p : 1 - p) ** 3;
 }

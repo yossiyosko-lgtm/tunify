@@ -45,6 +45,58 @@ async function loadSongs() {
 }
 const catalog = loadSongs().catch(() => null);
 const audio = new Audio();
+const extras = new Map();
+let votes = read("votes", {});
+const rpc = async (name, data) => {
+  if (!db) return;
+  const res = await fetch(env.VITE_SUPABASE_URL + "/rest/v1/rpc/" + name, {
+    method: "POST",
+    headers: {
+      apikey: env.VITE_SUPABASE_ANON_KEY,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(data),
+    signal: AbortSignal.timeout(9000),
+  });
+  if (!res.ok) throw Error(res.status);
+  if (name === "discovery") return res.json();
+};
+async function refreshSongs(started) {
+  const { genre, decade } = settings;
+  const era =
+    decade === "all"
+      ? 0
+      : parseInt(decade) + (parseInt(decade) >= 50 ? 1900 : 2000);
+  const data = await rpc("discovery", { style: genre, era, started });
+  if (!data) return;
+  votes = save("votes", data.votes);
+  for (const s of data.songs) extras.set(s.id, s);
+}
+const pending = read("pendingVotes", {});
+const sending = new Set();
+async function sendVote(key) {
+  if (sending.has(key)) return;
+  sending.add(key);
+  const payload = pending[key];
+  try {
+    await rpc("recognition", payload);
+    if (pending[key] === payload) {
+      delete pending[key];
+      save("pendingVotes", pending);
+    }
+  } catch {
+  } finally {
+    sending.delete(key);
+    if (pending[key] && pending[key] !== payload) sendVote(key);
+  }
+}
+function flush() {
+  Object.keys(pending).forEach(sendVote);
+}
+window.addEventListener("online", flush);
+flush();
+refreshSongs(false).catch(() => {});
+
 let players = [];
 const label = (s) => s.title + " · " + s.artist;
 function App() {
@@ -209,13 +261,11 @@ function Publish() {
       if (error) throw error;
       if (!data.session)
         return say("אשרו את כתובת הדוא״ל בהודעה שקיבלתם ואז התחברו כאן.");
-      const result = await api
-        .from("tunify_scores")
-        .upsert({
-          player: data.user.id,
-          name: profile.name,
-          points: profile.totalScore,
-        });
+      const result = await api.from("tunify_scores").upsert({
+        player: data.user.id,
+        name: profile.name,
+        points: profile.totalScore,
+      });
       await api.auth.signOut({ scope: "local" });
       if (result.error) throw result.error;
       go("social");
@@ -288,6 +338,18 @@ function Game({ update }) {
     [wrong, miss] = useState([]),
     [number, count] = useState(1);
   const [query, search] = useState("");
+  const [marked, mark] = useState(null);
+  function recognize(familiar) {
+    const deviceKey = "voter:" + (party ? p.name : profile.name);
+    const device =
+      read(deviceKey, null) ?? save(deviceKey, crypto.randomUUID());
+    const id = round.song.id;
+    const key = device + ":" + id;
+    pending[key] = { track_id: id, device, familiar };
+    save("pendingVotes", pending);
+    mark(familiar);
+    sendVote(key);
+  }
   const prepared = useRef(null),
     [waiting, wait] = useState(false);
   const lock = useRef(false),
@@ -298,6 +360,7 @@ function Game({ update }) {
   const { genre, decade, difficulty } = settings,
     key = JSON.stringify(settings);
   async function next(n) {
+    mark(null);
     search("");
     wait(false);
     audio.pause();
@@ -319,25 +382,33 @@ function Game({ update }) {
       return;
     }
     try {
-      const all = (await catalog) || (await loadSongs());
-      const matches = all.filter(
-        (s) =>
-          (genre === "mixed" || s.genres.includes(genre)) &&
-          (decade === "all" ||
-            (Math.floor(s.year / 10) * 10) % 100 === parseInt(decade)),
-      );
-      const filtered = matches.filter((s) =>
-        difficulty === "easy"
-          ? s.rank < 12
-          : difficulty === "hard"
-            ? s.rank >= 20
-            : true,
-      );
-      const pool = filtered.length ? filtered : matches;
+      const fetching =
+        n === 1 || n % 5 === 0 ? refreshSongs(n === 1).catch(() => {}) : null;
+      const local = (await catalog) || (await loadSongs());
+      const combine = () =>
+        Array.from(
+          new Map(
+            [...extras.values(), ...local].map((s) => [
+              s.artist.toLowerCase() +
+                "|" +
+                s.title.toLowerCase().split(" (")[0],
+              s,
+            ]),
+          ).values(),
+        );
+      const match = (s) =>
+        (genre === "mixed" || s.genres.includes(genre)) &&
+        (decade === "all" ||
+          (Math.floor(s.year / 10) * 10) % 100 === parseInt(decade));
+      if (fetching && !local.some(match)) await fetching;
+      const all = combine(),
+        matches = all.filter(match),
+        pool = matches;
       if (!pool.length)
         return message("אין שירים בשילוב הזה. נסו תקופה או סגנון אחרים.");
       const selection =
-          prepared.current ?? draw(pool, read(key, []), read("last", null)),
+          prepared.current ??
+          draw(pool, read(key, []), read("last", null), difficulty, votes),
         song = selection.song;
       const options = [song];
       for (const s of shuffle(matches).concat(shuffle(all))) {
@@ -393,13 +464,21 @@ function Game({ update }) {
           ...profile.history,
         ].slice(0, 500),
       });
+    if (outcome === "correct" || outcome === "skip")
+      recognize(outcome === "correct");
     end({ points, outcome, ms });
     audio.onended = audio.onplaying = audio.onerror = audio.onwaiting = null;
     if (
       !navigator.connection?.saveData &&
       (!party || number < players.length * 3)
     ) {
-      prepared.current = draw(round.pool, round.selection.seen, round.song);
+      prepared.current = draw(
+        round.pool,
+        round.selection.seen,
+        round.song,
+        difficulty,
+        votes,
+      );
       audio.src = prepared.current.song.url;
     }
   }
@@ -491,6 +570,18 @@ function Game({ update }) {
               <Heart fill={fav ? "#1ed760" : "none"} />
             </button>
           )}
+          <section className="feedback">
+            <p>הכרת את השיר? הסימון משפיע על רמת הקושי לכולם.</p>
+            {[true, false].map((value) => (
+              <button
+                key={String(value)}
+                aria-pressed={marked === value}
+                onClick={() => recognize(value)}
+              >
+                {value ? "מכיר" : "לא מכיר"}
+              </button>
+            ))}
+          </section>
           <button className="cta" onClick={() => next(number + 1)}>
             {party && number === players.length * 3 ? "לתוצאות" : "לשיר הבא"}
           </button>

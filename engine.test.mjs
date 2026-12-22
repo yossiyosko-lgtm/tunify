@@ -25,3 +25,13 @@ test("score and penalties", () => {
         score("correct", i + 100, "easy", 0, 0, 0),
     );
 });
+import { weight, familiarity } from "./engine.mjs";
+test("crowd recognition overrides search rank in both directions", () => {
+  const familiar = { id: 1, rank: 90 },
+    rare = { id: 2, rank: 0 };
+  const votes = { 1: [90, 100], 2: [10, 100] };
+  assert.ok(weight(familiar, "easy", votes) > 10 * weight(rare, "easy", votes));
+  assert.ok(weight(rare, "hard", votes) > 10 * weight(familiar, "hard", votes));
+  assert.ok(familiarity(familiar, { 1: [1, 1] }) < 0.5);
+  assert.ok(weight(rare, "easy", votes) > 0);
+});

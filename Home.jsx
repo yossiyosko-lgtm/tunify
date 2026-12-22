@@ -21,6 +21,8 @@ const E = (score) =>
       : { emoji: "🎧", label: "מאזין מתחיל" };
 const C = [
     { id: `all`, label: `הכל`, hint: `כל העשורים` },
+    { id: "50s", label: "שנות ה-50", hint: "1950–1959" },
+    { id: "60s", label: "שנות ה-60", hint: "1960–1969" },
     { id: `70s`, label: `שנות ה-70`, hint: `1970–1979` },
     { id: `80s`, label: `שנות ה-80`, hint: `1980–1989` },
     { id: `90s`, label: `שנות ה-90`, hint: `1990–1999` },
@@ -38,6 +40,7 @@ const C = [
     { id: `datit`, label: `דתי / חסידי`, emoji: `✡️` },
     { id: `israeli_rock`, label: `רוק ישראלי`, emoji: `🎹` },
     { id: `electronic`, label: `אלקטרוני / דאנס`, emoji: `🎛️` },
+    { id: "other", label: "סגנונות נוספים", emoji: "🎧" },
     { id: `rnb`, label: `R&B`, emoji: `💜` },
   ],
   x = [
@@ -45,7 +48,7 @@ const C = [
       id: `easy`,
       label: `קל`,
       subtitle: `חימום והנאה`,
-      description: `להיטים מוכרים ואמנים שזיהית בעבר — רצף הצלחות שמזמין עוד סיבוב.`,
+      description: `יותר שירים שרוב השחקנים מכירים ומזהים.`,
       icon: `sparkles`,
     },
     {
@@ -59,7 +62,7 @@ const C = [
       id: `hard`,
       label: `קשה`,
       subtitle: `מומחים בלבד`,
-      description: `צדדי B, שירים נישתיים וסגנונות שפחות שיחקת בהם. בלי רחמים.`,
+      description: `יותר שירים שמעט שחקנים מכירים.`,
       icon: `flame`,
     },
   ],
@@ -128,7 +131,7 @@ function j({ value: e, onChange: t }) {
           }),
           (0, O.jsx)(`span`, {
             className: `text-[11px] font-medium text-white/35`,
-            children: `לפי מיקום השיר בתוצאות החיפוש`,
+            children: `לפי היכרות השחקנים עם השירים`,
           }),
         ],
       }),

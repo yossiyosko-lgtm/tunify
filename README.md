@@ -5,3 +5,9 @@ Hebrew music quiz for solo or pass-and-play. Use Node 24 and run `npm ci`, `npm 
 Build with `npm run build`. Serve dist over HTTP. For GitHub Pages publish the contents of dist at the root of the gh-pages branch and select that branch in Pages settings. Hash routing supports repository subpaths.
 
 Refresh iTunes metadata from the project directory with `python3 catalog.py` before rebuilding. The browser streams previews from Apple. The compressed catalog contains metadata only. Review Apple usage terms and music rights before public distribution. Years are release dates supplied by Apple, including reissues. Difficulty uses search rank as a proxy. The device keeps history, favorites and rotation state. Public scores are opt-in and self-reported, unsuitable for prize competitions.
+
+## Community difficulty
+
+Apply migrations in order, then pipe the output of python3 seed.py into the project SQL console once for the bundled track IDs. Postgres jobs request an artist every 15 minutes and periodically add artists from Apple charts. Imports stop above 350 MB of database size. Previews stream directly from Apple. Chart genre tags and release years are approximate.
+
+The client estimates familiarity with four prior observations based on iTunes position. Easy weights recognition cubed, hard weights nonrecognition cubed, both with a small exploration floor. Medium favors intermediate recognition. A browser profile has one editable anonymous vote per track. This permits casual play without login but cannot prevent multiple profiles. Timeouts and partial matches require explicit feedback.
