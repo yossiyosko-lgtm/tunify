@@ -157,7 +157,7 @@ export function findSongs(query, local, remote) {
     const hay = normalize(s.title + " " + s.artist + " " + (s.alias || ""));
     if (words.every((w) => hay.includes(w))) candidates.set(s.id, s);
   }
-  for (const s of remote) if (!candidates.has(s.id)) candidates.set(s.id, s);
+
   const priority = (s) =>
     normalize(s.title) === q
       ? 0
@@ -167,17 +167,22 @@ export function findSongs(query, local, remote) {
           ? 2
           : 3;
   const seen = new Set();
-  return [...candidates.values()]
-    .sort(
-      (a, b) =>
-        priority(a) - priority(b) ||
-        a.title.localeCompare(b.title, "he") ||
-        a.artist.localeCompare(b.artist, "he"),
-    )
-    .filter((s) => {
-      const key = (s.artistId || normalize(s.artist)) + "|" + songTitle(s);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
+  // Sort only the synchronous batch. Apple can extend it but never displace a visible row.
+  const initial = [...candidates.values()].sort(
+    (a, b) =>
+      priority(a) - priority(b) ||
+      a.title.localeCompare(b.title, "he") ||
+      a.artist.localeCompare(b.artist, "he"),
+  );
+  for (const row of remote) {
+    if (candidates.has(row.id)) continue;
+    candidates.set(row.id, row);
+    initial.push(row);
+  }
+  return initial.filter((s) => {
+    const key = (s.artistId || normalize(s.artist)) + "|" + songTitle(s);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }

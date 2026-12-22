@@ -14,7 +14,7 @@ import {
   resolveArtist,
   isMatch,
 } from "./artists.mjs";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Disc3,
@@ -511,13 +511,11 @@ function Publish() {
         <button
           className="cta"
           onClick={async () => {
-            const { error } = await cloudApi
-              .from("tunify_scores")
-              .upsert({
-                player: account.id,
-                name: profile.name,
-                points: profile.totalScore,
-              });
+            const { error } = await cloudApi.from("tunify_scores").upsert({
+              player: account.id,
+              name: profile.name,
+              points: profile.totalScore,
+            });
             if (error) say("הפרסום נכשל. נסו שוב.");
             else go("social");
           }}
@@ -618,7 +616,11 @@ function Game({ update }) {
     p = party ? players[(number - 1) % players.length] : profile;
   const { genre, decade, difficulty } = settings,
     key = JSON.stringify(settings);
+  const requestId = useRef(0);
+  const [blocked, setBlocked] = useState(false);
   async function next(n) {
+    const request = ++requestId.current;
+    setBlocked(false);
     wait(false);
     audio.pause();
     started.current = false;
@@ -689,6 +691,7 @@ function Game({ update }) {
         all = special.current;
         matches = all.filter(match);
       }
+      if (request !== requestId.current) return;
       const pool = matches;
       if (!pool.length)
         return message("אין שירים בשילוב הזה. נסו תקופה או סגנון אחרים.");
@@ -699,6 +702,7 @@ function Game({ update }) {
       prepared.current = null;
       audio.preload = "auto";
       if (audio.src !== song.url || audio.error) audio.src = song.url;
+      else if (audio.currentTime) audio.currentTime = 0;
       setRound({
         song,
         all: [...combine(), ...all],
@@ -713,7 +717,10 @@ function Game({ update }) {
   }
   useEffect(() => {
     next(1);
-    return () => audio.pause();
+    return () => {
+      ++requestId.current;
+      audio.pause();
+    };
   }, []);
   function finish(outcome) {
     if (lock.current || !round) return;
@@ -776,7 +783,23 @@ function Game({ update }) {
       audio.src = prepared.current.song.url;
     }
   }
-  useEffect(() => {
+  function playSample() {
+    const request = requestId.current;
+    wait(true);
+    setBlocked(false);
+    audio.play().catch((error) => {
+      if (
+        request !== requestId.current ||
+        lock.current ||
+        error.name === "AbortError"
+      )
+        return;
+      wait(false);
+      if (error.name === "NotAllowedError") setBlocked(true);
+      else message("לא ניתן לנגן את הדגימה");
+    });
+  }
+  useLayoutEffect(() => {
     if (!round) return;
     audio.onwaiting = () => wait(true);
     audio.onplaying = () => {
@@ -791,6 +814,7 @@ function Game({ update }) {
     };
     audio.onended = () => finish("timeout");
     audio.onerror = () => message("הדגימה אינה זמינה");
+    playSample();
     const id = setInterval(() => {
       if (started.current && !lock.current) {
         tick(audio.currentTime);
@@ -834,11 +858,7 @@ function Game({ update }) {
       wait(false);
       return;
     }
-    wait(true);
-    audio.play().catch(() => {
-      wait(false);
-      message("לא ניתן לנגן את הדגימה");
-    });
+    playSample();
   }
   function toggleFavorite() {
     update({
@@ -930,11 +950,25 @@ function Game({ update }) {
               />
             </div>
           </div>
-          {waiting && !msg && (
-            <p role="status" className="mt-2 text-center text-xs text-white/45">
-              טוענים את הדגימה…
-            </p>
-          )}
+          <div className="relative">
+            {!msg && (waiting || blocked) && (
+              <p
+                role="status"
+                style={{
+                  position: "absolute",
+                  top: 3,
+                  width: "100%",
+                  textAlign: "center",
+                  fontSize: 12,
+                  color: "#adbfaf",
+                }}
+              >
+                {blocked
+                  ? "לחצו על ▶ כדי להתחיל את הניגון"
+                  : "טוענים את הדגימה…"}
+              </p>
+            )}
+          </div>
           {msg ? (
             <>
               <p>{msg}</p>

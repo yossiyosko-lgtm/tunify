@@ -96,3 +96,21 @@ test("profile rebuilds streaks in chronological order and only times correct ans
   assert.equal(rank(22000).progress, 1);
   assert.equal(rank(22000).next, undefined);
 });
+test("late Apple results preserve all visible rows, including order and identity", () => {
+  const local = [
+    { title: "Blue Moon", artist: "Ella", id: 1 },
+    { title: "My Blue", artist: "Bill", id: 2 },
+  ];
+  const before = findSongs("blue", local, []);
+  const remote = [
+    { id: 3, title: "Blue", artist: "Amy" },
+    { ...local[0], id: 4 },
+    { ...local[1], artist: "Other" },
+  ];
+  const after = findSongs("blue", local, remote);
+  assert.deepEqual(
+    after.map((s) => s.id),
+    [1, 2, 3],
+  );
+  before.forEach((row, index) => assert.equal(after[index], row));
+});
