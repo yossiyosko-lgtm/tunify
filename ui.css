@@ -143,14 +143,53 @@ header > div > a:last-child {
     padding: 0 14px;
   }
 }
-.feedback button {
-  border-radius: 30px;
-  border: 1px solid #ffffff30;
-  padding: 8px 24px;
-  margin: 0 5px 12px;
+.artists {
+  text-align: start;
+  padding: 18px 0;
+  margin: 18px 0;
+  border-block: 1px solid #ffffff19;
 }
-.feedback button[aria-pressed="true"] {
-  color: #08150d;
-  background: #1db954;
+.artists h2 {
+  font-size: 19px;
   font-weight: 800;
+}
+.artists h2 span,
+.artist-results button[aria-pressed="true"] {
+  color: #1ed760;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 12px;
+}
+.chips button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #1ed76018;
+  border: 1px solid #1ed76055;
+  padding: 7px 13px;
+  border-radius: 25px;
+}
+.artists small {
+  display: block;
+  font-size: 12px;
+  color: #ffffff99;
+}
+.artist-results {
+  max-height: 265px;
+  overflow: auto;
+}
+.artist-results button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+  padding: 9px 12px;
+  border-bottom: 1px solid #ffffff12;
+}
+.artist-results button:hover {
+  background: #ffffff08;
 }

@@ -35,3 +35,42 @@ test("crowd recognition overrides search rank in both directions", () => {
   assert.ok(familiarity(familiar, { 1: [1, 1] }) < 0.5);
   assert.ok(weight(rare, "easy", votes) > 0);
 });
+import { addArtist, fromSong, sameArtist } from "./artists.mjs";
+import { readFileSync } from "node:fs";
+test("Hebrew and English artist names share an Apple identity", () => {
+  const a = { id: 451953510, name: "עומר אדם" };
+  assert.equal(addArtist([a], { id: a.id, name: "Omer Adam" }).length, 1);
+  assert.ok(!sameArtist(a, { id: 22, name: a.name }));
+  assert.equal(
+    addArtist([], fromSong({ artist: "Adele", artistId: 12, id: 7 }))[0].id,
+    12,
+  );
+});
+test("contest songs have a playable link and competition year", () => {
+  const list = JSON.parse(readFileSync("public/eurovision.json"));
+  assert.ok(list.length >= 30);
+  assert.equal(new Set(list.map((s) => s.id)).size, list.length);
+  assert.ok(
+    list.every(
+      (s) =>
+        s.year >= 1956 &&
+        s.artistId &&
+        s.url.startsWith("https:") &&
+        s.genres.includes("eurovision"),
+    ),
+  );
+});
+import { findSongs, isMatch } from "./artists.mjs";
+test("blank guesses show nothing and localized versions match the same artist", () => {
+  const song = {
+    title: "Unicorn (Hope Version)",
+    artist: "Noa Kirel",
+    artistId: 22,
+    id: 1,
+  };
+  const other = { title: "Unicorn", artist: "נועה קירל", artistId: 22, id: 2 };
+  assert.deepEqual(findSongs("", [song], [other]), []);
+  assert.equal(findSongs("נועה", [song], [other]).length, 1);
+  assert.equal(isMatch(song, other), true);
+  assert.equal(isMatch(song, { ...other, artistId: 55 }), false);
+});

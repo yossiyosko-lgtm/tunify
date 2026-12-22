@@ -1,0 +1,183 @@
+export const normalize = (text) =>
+  text
+    .normalize("NFKD")
+    .replace(/[\p{M}\p{P}\s]/gu, "")
+    .toLowerCase();
+export const fromSong = (s) => ({
+  id: s.artistId,
+  name: s.artist,
+  track: s.id,
+});
+export function sameArtist(a, b) {
+  if (a.id && b.id) return a.id === b.id;
+  return normalize(a.name) === normalize(b.name);
+}
+export function addArtist(artists, a) {
+  const index = artists.findIndex((b) => sameArtist(a, b));
+  if (index < 0) return [...artists, a];
+  return artists.map((b, i) =>
+    index === i && !b.id && a.id ? { ...b, ...a } : b,
+  );
+}
+const cache = new Map();
+async function apple(path, params) {
+  const key = path + "?" + new URLSearchParams(params);
+  if (!cache.has(key)) {
+    const request = fetch("https://itunes.apple.com/" + key, {
+      signal: AbortSignal.timeout(9000),
+    })
+      .then((r) => {
+        if (!r.ok) throw Error(r.status);
+        return r.json();
+      })
+      .then((data) => data.results)
+      .catch((e) => {
+        cache.delete(key);
+        throw e;
+      });
+    cache.set(key, request);
+  }
+  return cache.get(key);
+}
+export async function searchArtists(term) {
+  const search = (country) =>
+    apple("search", { term, country, entity: "musicArtist", limit: 12 });
+  let rows = await search("il").catch(() => []);
+  if (!rows.length) rows = await search("us");
+  return rows
+    .filter((r) => r.artistId && r.artistName)
+    .map((r) => ({
+      id: r.artistId,
+      name: r.artistName,
+      style: r.primaryGenreName,
+    }));
+}
+export async function resolveArtist(a) {
+  if (a.id) return a;
+  const [r] = await apple("lookup", { id: a.track });
+  return r?.artistId ? { ...a, id: r.artistId } : a;
+}
+export async function artistSongs(artists) {
+  const resolved = await Promise.all(
+    artists.map((a) => resolveArtist(a).catch(() => a)),
+  );
+  const ids = [...new Set(resolved.map((a) => a.id).filter(Boolean))];
+  const songs = [];
+  for (let i = 0; i < ids.length; i += 10) {
+    const batch = ids.slice(i, i + 10);
+    const get = (ids, country) =>
+      apple("lookup", {
+        id: ids.join(","),
+        country,
+        entity: "song",
+        limit: 40,
+      });
+    let rows = await get(batch, "il").catch(() => []);
+    const missing = batch.filter(
+      (id) => !rows.some((r) => r.artistId === id && r.previewUrl),
+    );
+    if (missing.length)
+      rows = rows.concat(await get(missing, "us").catch(() => []));
+    const ranks = new Map();
+    for (const r of rows) {
+      if (
+        !batch.includes(r.artistId) ||
+        !r.previewUrl ||
+        !r.releaseDate ||
+        !r.trackName
+      )
+        continue;
+      const rank = ranks.get(r.artistId) || 0;
+      ranks.set(r.artistId, rank + 1);
+      const selected = resolved.find((a) => a.id === r.artistId);
+      songs.push({
+        artistId: r.artistId,
+        id: r.trackId,
+        title: r.trackName,
+        artist: selected.name,
+        alias: r.artistName,
+        art: r.artworkUrl100,
+        url: r.previewUrl,
+        link: r.trackViewUrl,
+        year: Number(r.releaseDate.slice(0, 4)),
+        genres: ["mine"],
+        rank,
+      });
+    }
+  }
+  return songs;
+}
+let euro;
+export function euroSongs() {
+  return (euro ??= fetch("./eurovision.json")
+    .then((r) => r.json())
+    .catch((e) => {
+      euro = null;
+      throw e;
+    }));
+}
+export async function searchSongs(term) {
+  const rows = await apple("search", {
+    term,
+    entity: "song",
+    country: "il",
+    limit: 35,
+  });
+  return rows
+    .filter((r) => r.trackName && r.artistName && r.trackId)
+    .map((r) => ({
+      art: r.artworkUrl100,
+      artist: r.artistName,
+      artistId: r.artistId,
+      id: r.trackId,
+      title: r.trackName,
+    }));
+}
+const songTitle = (s) =>
+  normalize(
+    s.title
+      .replace(
+        /\s+[([][^)\]]*(version|remaster|eurovision|rerecorded|edit|feat\.|^\d{4})[^)\]]*[)\]]/gi,
+        "",
+      )
+      .replace(/\s+\(\d{4}\)$/, ""),
+  );
+export function isMatch(a, b) {
+  return (
+    a.id === b.id ||
+    (songTitle(a) === songTitle(b) && sameArtist(fromSong(a), fromSong(b)))
+  );
+}
+export function findSongs(query, local, remote) {
+  const q = normalize(query);
+  if (!q) return [];
+  const candidates = new Map();
+  const words = query.split(/\s+/).map(normalize).filter(Boolean);
+  for (const s of local) {
+    const hay = normalize(s.title + " " + s.artist + " " + (s.alias || ""));
+    if (words.every((w) => hay.includes(w))) candidates.set(s.id, s);
+  }
+  for (const s of remote) if (!candidates.has(s.id)) candidates.set(s.id, s);
+  const priority = (s) =>
+    normalize(s.title) === q
+      ? 0
+      : normalize(s.title).startsWith(q)
+        ? 1
+        : normalize(s.title).includes(q)
+          ? 2
+          : 3;
+  const seen = new Set();
+  return [...candidates.values()]
+    .sort(
+      (a, b) =>
+        priority(a) - priority(b) ||
+        a.title.localeCompare(b.title, "he") ||
+        a.artist.localeCompare(b.artist, "he"),
+    )
+    .filter((s) => {
+      const key = (s.artistId || normalize(s.artist)) + "|" + songTitle(s);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}

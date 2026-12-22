@@ -1,8 +1,27 @@
+import { Disc, Timeline, colorFor, warning, Result } from "./Original";
+import SongSearch from "./SongSearch";
+import { ArtistPicker } from "./ArtistPicker";
+import {
+  addArtist,
+  sameArtist,
+  artistSongs,
+  fromSong,
+  euroSongs,
+  resolveArtist,
+  isMatch,
+} from "./artists.mjs";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { Disc3, Zap, Heart, Play, ArrowLeft } from "lucide-react";
-import { component as Home } from "./Home";
-import { draw, score, shuffle } from "./engine.mjs";
+import {
+  Disc3,
+  Zap,
+  Flame,
+  SkipForward,
+  Volume2,
+  ArrowLeft,
+} from "lucide-react";
+import { component as Home, category, period, level } from "./Home";
+import { draw, score } from "./engine.mjs";
 
 import "./ui.css";
 const env = import.meta.env;
@@ -32,6 +51,13 @@ let profile = read("player", {
   favorites: [],
   streak: 0,
 });
+if (!profile.artists) {
+  profile.artists = profile.favorites.reduce(
+    (list, song) => addArtist(list, fromSong(song)),
+    [],
+  );
+  save("player", profile);
+}
 async function loadSongs() {
   if (window.DecompressionStream) {
     try {
@@ -79,7 +105,8 @@ async function sendVote(key) {
   sending.add(key);
   const payload = pending[key];
   try {
-    await rpc("recognition", payload);
+    const { apple, ...vote } = payload;
+    await rpc(apple ? "apple_recognition" : "recognition", vote);
     if (pending[key] === payload) {
       delete pending[key];
       save("pendingVotes", pending);
@@ -102,6 +129,27 @@ const label = (s) => s.title + " · " + s.artist;
 function App() {
   const [page, set] = useState(route()),
     [, refresh] = useState(0);
+  useEffect(() => {
+    let active = true;
+    async function resolveSaved() {
+      for (const artist of profile.artists.filter((a) => !a.id && a.track)) {
+        const resolved = await resolveArtist(artist).catch(() => null);
+        if (!active) return;
+        if (resolved?.id && profile.artists.includes(artist)) {
+          update({
+            artists: addArtist(
+              profile.artists.filter((a) => a !== artist),
+              resolved,
+            ),
+          });
+        }
+      }
+    }
+    resolveSaved();
+    return () => {
+      active = false;
+    };
+  }, [page]);
   const update = (data) => {
     profile = save("player", { ...profile, ...data });
     refresh((x) => x + 1);
@@ -115,6 +163,8 @@ function App() {
   }, []);
   const start = () => {
     players = [];
+    if (settings.genre === "mine" && !profile.artists.length)
+      return go("profile");
     go(profile.name ? "play" : "name");
   };
   return (
@@ -148,7 +198,13 @@ function App() {
           }
         />
       ) : (
-        <main className="panel">
+        <main
+          className={
+            page === "play"
+              ? "arena mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-xl flex-col px-4 pb-8 pt-5"
+              : "panel"
+          }
+        >
           {page === "play" ? (
             <Game update={update} />
           ) : page === "party" || page === "name" ? (
@@ -218,6 +274,17 @@ function Profile({ page, update }) {
         <a href="#/favorites">♡ מועדפים</a>
         <a href="#/name">שינוי שם</a>
       </div>
+      {page === "profile" && (
+        <ArtistPicker
+          artists={profile.artists}
+          onChange={(artists) => update({ artists })}
+          onPlay={() => {
+            settings = save("settings", { ...settings, genre: "mine" });
+            players = [];
+            go(profile.name ? "play" : "name");
+          }}
+        />
+      )}
       {db && profile.name && <Publish />}
       {(page === "favorites" ? profile.favorites : h).map((s, i) => (
         <div className="row" key={i}>
@@ -330,6 +397,7 @@ function Board() {
   );
 }
 function Game({ update }) {
+  const special = useRef(null);
   const [round, setRound] = useState(null),
     [msg, message] = useState("מביאים לך שירים…"),
     [time, tick] = useState(0),
@@ -337,17 +405,20 @@ function Game({ update }) {
     [result, end] = useState(null),
     [wrong, miss] = useState([]),
     [number, count] = useState(1);
-  const [query, search] = useState("");
-  const [marked, mark] = useState(null);
   function recognize(familiar) {
     const deviceKey = "voter:" + (party ? p.name : profile.name);
     const device =
       read(deviceKey, null) ?? save(deviceKey, crypto.randomUUID());
     const id = round.song.id;
     const key = device + ":" + id;
-    pending[key] = { track_id: id, device, familiar };
+    pending[key] = {
+      track_id: id,
+      device,
+      familiar,
+      apple: genre === "mine" || genre === "eurovision",
+    };
     save("pendingVotes", pending);
-    mark(familiar);
+
     sendVote(key);
   }
   const prepared = useRef(null),
@@ -360,8 +431,6 @@ function Game({ update }) {
   const { genre, decade, difficulty } = settings,
     key = JSON.stringify(settings);
   async function next(n) {
-    mark(null);
-    search("");
     wait(false);
     audio.pause();
     started.current = false;
@@ -400,29 +469,51 @@ function Game({ update }) {
         (genre === "mixed" || s.genres.includes(genre)) &&
         (decade === "all" ||
           (Math.floor(s.year / 10) * 10) % 100 === parseInt(decade));
-      if (fetching && !local.some(match)) await fetching;
-      const all = combine(),
-        matches = all.filter(match),
-        pool = matches;
+      if (
+        fetching &&
+        !["mine", "eurovision"].includes(genre) &&
+        !local.some(match)
+      )
+        await fetching;
+      let all = combine(),
+        matches = all.filter(match);
+      const personal = genre === "mine",
+        specialMode = personal || genre === "eurovision";
+      if (specialMode) {
+        if (personal && !profile.artists.length)
+          return message("עדיין לא בחרתם זמרים. אפשר להוסיף אותם בפרופיל.");
+        if (!special.current) {
+          message(
+            personal
+              ? "טוענים שירים של הזמרים שלך…"
+              : "טוענים שירי אירוויזיון…",
+          );
+          if (personal) {
+            const saved = [...profile.favorites, ...all].filter((s) =>
+              profile.artists.some((a) => sameArtist(a, fromSong(s))),
+            );
+            const online = await artistSongs(profile.artists);
+            special.current = Array.from(
+              new Map([...saved, ...online].map((s) => [s.id, s])).values(),
+            ).map((s) => ({ ...s, genres: ["mine"] }));
+          } else special.current = await euroSongs();
+        }
+        all = special.current;
+        matches = all.filter(match);
+      }
+      const pool = matches;
       if (!pool.length)
         return message("אין שירים בשילוב הזה. נסו תקופה או סגנון אחרים.");
       const selection =
           prepared.current ??
           draw(pool, read(key, []), read("last", null), difficulty, votes),
         song = selection.song;
-      const options = [song];
-      for (const s of shuffle(matches).concat(shuffle(all))) {
-        if (!options.some((o) => o.title === s.title || o.artist === s.artist))
-          options.push(s);
-        if (options.length === 4) break;
-      }
       prepared.current = null;
       audio.preload = "auto";
       if (audio.src !== song.url || audio.error) audio.src = song.url;
       setRound({
         song,
-        all,
-        options: shuffle(options),
+        all: [...combine(), ...all],
         selection,
         pool,
         size: pool.length,
@@ -451,6 +542,10 @@ function Game({ update }) {
       p.streak,
       p.totalScore,
     );
+    const knowledgePoints = Math.min(5, 3 + p.streak),
+      speedPoints =
+        score("correct", ms, difficulty, 0, p.streak, p.totalScore) -
+        knowledgePoints;
     const data = {
       totalScore: p.totalScore + points,
       streak: outcome === "correct" ? p.streak + 1 : 0,
@@ -464,9 +559,16 @@ function Game({ update }) {
           ...profile.history,
         ].slice(0, 500),
       });
-    if (outcome === "correct" || outcome === "skip")
-      recognize(outcome === "correct");
-    end({ points, outcome, ms });
+    recognize(outcome === "correct");
+    end({
+      points,
+      outcome,
+      ms,
+      knowledgePoints,
+      speedPoints,
+      penalty: attempts.current.size * 25,
+    });
+    window.scrollTo(0, 0);
     audio.onended = audio.onplaying = audio.onerror = audio.onwaiting = null;
     if (
       !navigator.connection?.saveData &&
@@ -520,82 +622,126 @@ function Game({ update }) {
         ))}
       </>
     ) : (
-      <p>{msg}</p>
+      <>
+        <p>{msg}</p>
+        {genre === "mine" && (
+          <a className="cta" href="#/profile">
+            בחירת זמרים בפרופיל
+          </a>
+        )}
+      </>
     );
-  const { song, options } = round,
+  const { song } = round,
     fav = profile.favorites.some((s) => s.id === song.id);
+  const progress = Math.min(1, time / 30),
+    color = colorFor(time);
+  function toggle() {
+    if (!audio.paused) {
+      audio.pause();
+      play(false);
+      wait(false);
+      return;
+    }
+    wait(true);
+    audio.play().catch(() => {
+      wait(false);
+      message("לא ניתן לנגן את הדגימה");
+    });
+  }
+  function toggleFavorite() {
+    update({
+      artists: fav
+        ? profile.artists
+        : addArtist(profile.artists, fromSong(song)),
+      favorites: fav
+        ? profile.favorites.filter((f) => f.id !== song.id)
+        : [song, ...profile.favorites],
+    });
+  }
+  function guess(s) {
+    if (!playing || lock.current || attempts.current.has(s.id)) return;
+    if (isMatch(s, song)) return finish("correct");
+    if (genre !== "mine" && sameArtist(fromSong(s), fromSong(song)))
+      return finish("artist");
+    attempts.current.add(s.id);
+    miss([...attempts.current]);
+  }
   return (
     <>
-      <div className="row">
-        <b>
+      <div className="flex items-center justify-between gap-2">
+        <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold text-white/60">
           סיבוב {number} · {p.name}
-        </b>
-        <b>{p.totalScore} נק׳</b>
+        </span>
+        <div className="flex items-center gap-2">
+          <span className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-bold text-white">
+            <Zap className="h-3.5 w-3.5 text-[#1ED760]" />
+            {p.totalScore.toLocaleString("en-US")}
+          </span>
+          {p.streak > 0 && (
+            <span className="flex items-center gap-1 rounded-full bg-[#F58B33]/15 px-2.5 py-1 text-xs font-bold text-[#F58B33]">
+              <Flame size={14} />
+              {p.streak}
+            </span>
+          )}
+        </div>
       </div>
+      <p className="mt-2.5 text-center text-[11px] text-white/30">
+        {period(decade)} · {category(genre)} · רמת {level(difficulty)} ·{" "}
+        {round.size} שירים
+      </p>
       {result ? (
         <>
-          <img src={song.art} alt="" />
-          <h1>
-            {
-              {
-                correct: "זיהית נכון!",
-                skip: "דילגת על השיר",
-                timeout: "נגמר הזמן",
-                artist: "אותו אמן, שיר אחר",
-              }[result.outcome]
-            }
-          </h1>
-          <a href={song.link} target="_blank" rel="noreferrer">
-            {label(song)} ↗ Apple Music
+          <Result
+            result={{
+              kind: result.outcome,
+              correct: result.outcome === "correct",
+              entry: {
+                ...song,
+                artwork: song.art?.replace("100x100bb", "400x400bb"),
+              },
+              points: {
+                ...result,
+                total: result.points,
+                seconds: result.ms / 1000,
+              },
+            }}
+            party={party}
+            last={party && number === players.length * 3}
+            isFavorite={fav}
+            onToggleFavorite={toggleFavorite}
+            onNext={() => next(number + 1)}
+          />
+          <a
+            className="mt-3 text-center text-xs text-white/45"
+            href={song.link}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Apple Music ↗
           </a>
-          <p>
-            {(result.ms / 1000).toFixed(1)} שניות ·{" "}
-            <b dir="ltr">
-              {result.points > 0 ? "+" : ""}
-              {result.points}
-            </b>{" "}
-            נק׳
-          </p>
-          {!party && (
-            <button
-              aria-label="מועדפים"
-              onClick={() =>
-                update({
-                  favorites: fav
-                    ? profile.favorites.filter((f) => f.id !== song.id)
-                    : [song, ...profile.favorites],
-                })
-              }
-            >
-              <Heart fill={fav ? "#1ed760" : "none"} />
-            </button>
-          )}
-          <section className="feedback">
-            <p>הכרת את השיר? הסימון משפיע על רמת הקושי לכולם.</p>
-            {[true, false].map((value) => (
-              <button
-                key={String(value)}
-                aria-pressed={marked === value}
-                onClick={() => recognize(value)}
-              >
-                {value ? "מכיר" : "לא מכיר"}
-              </button>
-            ))}
-          </section>
-          <button className="cta" onClick={() => next(number + 1)}>
-            {party && number === players.length * 3 ? "לתוצאות" : "לשיר הבא"}
-          </button>
         </>
       ) : (
         <>
-          <p>
-            {round.size} שירים במאגר · טעות מפחיתה 25 נק׳ · אמן נכון עם שיר אחר
-            מסיים את הסיבוב עם 2 נק׳ · בתום הזמן יורדות עד 30 נק׳
-          </p>
-          <h1>{Math.ceil(30 - time)} שניות</h1>
-          <progress max="30" value={time} />
+          <div className="mt-4 flex flex-col items-center">
+            <Disc
+              playing={playing}
+              onToggle={toggle}
+              progress={progress}
+              color={color}
+            />
+            <div className="mt-6 w-full">
+              <Timeline
+                progress={progress}
+                color={color}
+                secondsLeft={Math.max(0, Math.ceil(30 - time))}
+                warning={warning(time)}
+              />
+            </div>
+          </div>
           {waiting && !msg && (
-            <p role="status">טוענים את הדגימה… השעון ממתין לניגון</p>
+            <p role="status" className="mt-2 text-center text-xs text-white/45">
+              טוענים את הדגימה…
+            </p>
           )}
           {msg ? (
             <>
@@ -604,53 +750,42 @@ function Game({ update }) {
                 נסו דגימה אחרת
               </button>
             </>
-          ) : !playing ? (
-            <button
-              className="cta"
-              onClick={() => {
-                wait(true);
-                audio.play().catch(() => message("לא ניתן לנגן את הדגימה"));
-              }}
-            >
-              <Play /> השמעת השיר
-            </button>
           ) : (
-            <p>איזה שיר מתנגן?</p>
-          )}
-          {playing && (
-            <input
-              placeholder="חיפוש שיר או אמן במאגר"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-          )}
-          {playing &&
-            (query.trim()
-              ? round.all
-                  .filter((s) =>
-                    label(s).toLowerCase().includes(query.trim().toLowerCase()),
-                  )
-                  .slice(0, 12)
-              : options
-            ).map((s) => (
+            <div className="mt-6">
+              <SongSearch
+                all={round.all}
+                wrong={wrong}
+                guess={guess}
+                disabled={!playing}
+              />
+              <p className="mt-2 text-center text-[11px] text-white/30">
+                {wrong.length > 0
+                  ? "ניחוש שגוי · נסו שוב"
+                  : genre === "mine"
+                    ? "חפשו את השיר המדויק"
+                    : "צריך לזהות את השיר המדויק — שיר אחר של אותו זמר שווה 2 נקודות בלבד"}
+              </p>
               <button
-                className="answer"
-                key={s.id}
-                disabled={wrong.includes(s.id)}
+                disabled={!playing}
+                onClick={() => finish("skip")}
+                className="mx-auto mt-3 flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-semibold text-white/50 transition-all hover:border-white/25 hover:text-white active:scale-95"
+              >
+                <SkipForward size={14} />
+                אני לא מכיר את השיר הזה
+              </button>
+              <button
+                className="mx-auto mt-3 flex items-center gap-1.5 text-[11px] font-semibold text-white/35 transition-colors hover:text-white/70"
                 onClick={() => {
-                  if (s.id === song.id) return finish("correct");
-                  if (s.artist === song.artist) return finish("artist");
-                  attempts.current.add(s.id);
-                  miss([...attempts.current]);
+                  audio.muted = false;
+                  audio.volume = 1;
+                  if (audio.paused) toggle();
+                  else message("");
                 }}
               >
-                {label(s)}
+                <Volume2 size={14} />
+                לא שומעים? בדיקת שמע
               </button>
-            ))}
-          {playing && (
-            <button className="back" onClick={() => finish("skip")}>
-              אני לא מכיר את השיר הזה
-            </button>
+            </div>
           )}
         </>
       )}

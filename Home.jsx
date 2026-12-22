@@ -32,6 +32,8 @@ const C = [
   ],
   y = [
     { id: `mixed`, label: `מיקס אקראי`, emoji: `🎲` },
+    { id: "mine", label: "הזמרים שלי", emoji: "💚" },
+    { id: "eurovision", label: "שירי אירוויזיון", emoji: "🎙️" },
     { id: `pop`, label: `פופ`, emoji: `✨` },
     { id: `rock`, label: `רוק`, emoji: `🎸` },
     { id: `hiphop`, label: `היפ-הופ / ראפ`, emoji: `🎤` },
@@ -384,3 +386,4 @@ function M({ profile: v, settings, start, change }) {
   });
 }
 export { M as component };
+export { b as category, S as period, w as level };

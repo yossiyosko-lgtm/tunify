@@ -10,4 +10,8 @@ Refresh iTunes metadata from the project directory with `python3 catalog.py` bef
 
 Apply migrations in order, then pipe the output of python3 seed.py into the project SQL console once for the bundled track IDs. Postgres jobs request an artist every 15 minutes and periodically add artists from Apple charts. Imports stop above 350 MB of database size. Previews stream directly from Apple. Chart genre tags and release years are approximate.
 
-The client estimates familiarity with four prior observations based on iTunes position. Easy weights recognition cubed, hard weights nonrecognition cubed, both with a small exploration floor. Medium favors intermediate recognition. A browser profile has one editable anonymous vote per track. This permits casual play without login but cannot prevent multiple profiles. Timeouts and partial matches require explicit feedback.
+The client estimates familiarity with four prior observations based on iTunes position. Easy weights recognition cubed, hard weights nonrecognition cubed, both with a small exploration floor. Medium favors intermediate recognition. A browser profile has one editable anonymous vote per track. Only a correct song counts as recognized. Timeouts, artist-only guesses and skips count as missed. The latest completed round replaces the previous vote for that profile and track.
+
+## Music search
+
+The original Base44 player and scorecard presentation is adapted in Original.jsx. Search starts locally and calls the iTunes API after a typing pause. Artist matching uses Apple IDs where available. Favorites and personal artist selections stay in local storage. Run python3 artist_ids.py after refreshing the bundled catalog. The Eurovision selection in eurovision.py matches a curated set of participating songs by artist and title and uses the contest year. Available recordings can differ from the live performance.
