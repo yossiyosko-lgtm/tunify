@@ -193,3 +193,20 @@ header > div > a:last-child {
 .artist-results button:hover {
   background: #ffffff08;
 }
+.exhausted label {
+  display: block;
+  text-align: start;
+  font-size: 14px;
+  color: #c2d4c9;
+}
+.exhausted select {
+  display: block;
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 16px;
+  color: white;
+  background: #1e2420;
+  border: 1px solid #ffffff26;
+  margin: 6px 0 16px;
+  font-size: 16px;
+}

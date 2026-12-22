@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { draw, score } from "./engine.mjs";
-test("no repeat across cycles or adjacent artists when possible", () => {
+test("draw stops on exhaustion and avoids adjacent artists when possible", () => {
   const pool = Array.from({ length: 50 }, (_, id) => ({ id, artist: id % 5 }));
   let seen = [],
     last;
-  for (let i = 0; i < 500; i++) {
+  for (let i = 0; i < 50; i++) {
     const r = draw(pool, seen, last);
     assert.notEqual(last?.id, r.song.id);
     assert.equal(new Set(r.seen).size, (i % 50) + 1);
@@ -13,6 +13,7 @@ test("no repeat across cycles or adjacent artists when possible", () => {
     seen = r.seen;
     last = r.song;
   }
+  assert.equal(draw(pool, seen, last), null);
 });
 test("score and penalties", () => {
   assert.equal(score("correct", 1000, "medium", 0, 0, 0), 703);

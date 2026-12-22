@@ -236,7 +236,7 @@ function M({ profile: v, settings, start, change }) {
               }),
               (0, O.jsx)(`p`, {
                 className: `mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-white/55 sm:text-lg`,
-                children: `המשחק המושלם לערב עם חברים: בחרו תקופה וסגנון, השמיעו דגימה אמיתית של 30 שניות ותפסו את השיר לפני שהזמן נגמר. השירים לא חוזרים עד שמסיימים את המאגר שנבחר.`,
+                children: `המשחק המושלם לערב עם חברים: בחרו תקופה וסגנון, השמיעו דגימה אמיתית של 30 שניות ותפסו את השיר לפני שהזמן נגמר. כל שיר מופיע פעם אחת ביום, גם אם מחליפים סגנון או רמת קושי.`,
               }),
               M &&
                 (0, O.jsxs)(`div`, {
@@ -382,3 +382,5 @@ function M({ profile: v, settings, start, change }) {
 }
 export { M as component };
 export { b as category, S as period, w as level };
+
+export { y as genres, C as periods };

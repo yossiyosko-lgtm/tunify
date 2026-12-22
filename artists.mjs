@@ -57,7 +57,7 @@ export async function resolveArtist(a) {
   const [r] = await apple("lookup", { id: a.track });
   return r?.artistId ? { ...a, id: r.artistId } : a;
 }
-export async function artistSongs(artists) {
+export async function artistSongs(artists, limit = 40) {
   const resolved = await Promise.all(
     artists.map((a) => resolveArtist(a).catch(() => a)),
   );
@@ -70,7 +70,7 @@ export async function artistSongs(artists) {
         id: ids.join(","),
         country,
         entity: "song",
-        limit: 40,
+        limit,
       });
     let rows = await get(batch, "il").catch(() => []);
     const missing = batch.filter(

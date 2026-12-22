@@ -1,3 +1,5 @@
+import { dayKey, signatures, unused, selectDaily } from "./daily.mjs";
+import { genres, periods } from "./Home";
 import { Board, Visibility } from "./Leaderboard";
 import { scoreSync } from "./leaderboard.mjs";
 import { Account, Welcome } from "./Account";
@@ -130,6 +132,9 @@ let profile = read("player", {
 if (!profile.stats) {
   profile.stats = recover(profile.history, profile.streak);
   profile.fastestMs = profile.stats.fastest;
+  save("player", profile);
+}
+if (!profile.deviceId) {
   profile.deviceId = crypto.randomUUID();
   save("player", profile);
 }
@@ -174,6 +179,8 @@ const rpc = async (name, data) => {
       "tunify_community",
       "tunify_board",
       "save_browser_score",
+      "more_songs",
+      "claim_daily_song",
     ].includes(name)
   )
     return res.json();
@@ -536,11 +543,21 @@ function Game({ update }) {
     attempts = useRef(new Set());
   const party = players.length > 0,
     p = party ? players[(number - 1) % players.length] : profile;
-  const { genre, decade, difficulty } = settings,
-    key = JSON.stringify(settings);
+  const { genre, decade, difficulty } = settings;
+  const ledger = "tunify:daily:" + profile.deviceId;
+  function seen(day = dayKey()) {
+    const state = read(ledger, null);
+    return state?.day === day ? state.keys : [];
+  }
+  const [exhausted, empty] = useState(false);
+  const [failed, fail] = useState(false);
   const requestId = useRef(0);
   const [blocked, setBlocked] = useState(false);
   async function next(n) {
+    const { genre, decade, difficulty } = settings;
+    empty(false);
+    fail(false);
+    message("מכינים את השיר הבא…");
     const request = ++requestId.current;
     setBlocked(false);
     wait(false);
@@ -614,27 +631,99 @@ function Game({ update }) {
         matches = all.filter(match);
       }
       if (request !== requestId.current) return;
-      const pool = matches;
-      if (!pool.length)
-        return message("אין שירים בשילוב הזה. נסו תקופה או סגנון אחרים.");
-      const selection =
-          prepared.current ??
-          draw(pool, read(key, []), read("last", null), difficulty, votes),
-        song = selection.song;
+      const active = () => request === requestId.current;
+      const queued = prepared.current;
       prepared.current = null;
-      audio.preload = "auto";
-      if (audio.src !== song.url || audio.error) audio.src = song.url;
-      else if (audio.currentTime) audio.currentTime = 0;
+      const selection = await selectDaily({
+        pool: matches,
+        prepared: queued,
+        last: read("last", null),
+        difficulty,
+        votes,
+        readSeen: seen,
+        active,
+        claim: async (song) => {
+          const identities = signatures(song);
+          audio.preload = "auto";
+          if (audio.src !== song.url || audio.error) audio.src = song.url;
+          else if (audio.currentTime) audio.currentTime = 0;
+          const check = db
+            ? await rpc("claim_daily_song", {
+                player_key: profile.deviceId,
+                song_id: song.id,
+                identities,
+              })
+            : { day: dayKey(), accepted: true };
+          save(ledger, {
+            day: check.day,
+            keys: [
+              ...new Set([
+                ...seen(check.day),
+                ...identities,
+                ...(check.seen || []),
+              ]),
+            ],
+          });
+          return check.accepted;
+        },
+        refill:
+          genre === "eurovision"
+            ? null
+            : async (current) => {
+                message("מחפשים שירים נוספים בנושא הזה…");
+                if (personal) {
+                  const extra = (await artistSongs(profile.artists, 100)).map(
+                    (s) => ({ ...s, genres: ["mine"] }),
+                  );
+                  special.current = Array.from(
+                    new Map(
+                      [...special.current, ...extra].map((s) => [s.id, s]),
+                    ).values(),
+                  );
+                  return extra.filter(match);
+                }
+                if (fetching) await fetching;
+                const fresh = unused(combine().filter(match), seen());
+                if (fresh.length || !db) return fresh;
+                const era =
+                  decade === "all"
+                    ? 0
+                    : parseInt(decade) + (parseInt(decade) >= 50 ? 1900 : 2000);
+                const exclude_ids = [
+                  ...new Set([
+                    ...current.map((s) => s.id),
+                    ...seen()
+                      .filter((k) => k.startsWith("track:"))
+                      .map((k) => Number(k.slice(6))),
+                  ]),
+                ];
+                const extra = await rpc("more_songs", {
+                  style: genre,
+                  era,
+                  exclude_ids,
+                });
+                extra.forEach((s) => extras.set(s.id, s));
+                return extra.filter(match);
+              },
+      });
+      if (!active()) return;
+      if (!selection) {
+        empty(true);
+        return message(
+          matches.length
+            ? "נגמרו השירים להיום בנושא הזה"
+            : "אין שירים בשילוב הזה",
+        );
+      }
       setRound({
-        song,
-        all: [...combine(), ...all],
-        selection,
-        pool,
-        size: pool.length,
+        ...selection,
+        all: [...combine(), ...all, ...selection.pool],
       });
       message("");
     } catch {
-      message("טעינת המאגר נכשלה. נסו לרענן את הדף.");
+      if (request !== requestId.current) return;
+      fail(true);
+      message("לא הצלחנו לבדוק אילו שירים זמינים. בדקו את החיבור ונסו שוב.");
     }
   }
   useEffect(() => {
@@ -676,7 +765,7 @@ function Game({ update }) {
       update({
         ...data,
         history: [
-          { ...round.song, outcome, points, ms },
+          { ...round.song, outcome, points, ms, playedAt: Date.now() },
           ...profile.history,
         ].slice(0, 500),
       });
@@ -696,13 +785,13 @@ function Game({ update }) {
       (!party || number < players.length * 3)
     ) {
       prepared.current = draw(
-        round.pool,
-        round.selection.seen,
+        unused(round.pool, seen()),
+        [],
         round.song,
         difficulty,
         votes,
-      );
-      audio.src = prepared.current.song.url;
+      )?.song;
+      if (prepared.current) audio.src = prepared.current.url;
     }
   }
   function playSample() {
@@ -727,7 +816,6 @@ function Game({ update }) {
     audio.onplaying = () => {
       wait(false);
       if (!started.current) {
-        save(key, round.selection.seen);
         save("last", round.song);
         started.current = true;
       }
@@ -749,7 +837,54 @@ function Game({ update }) {
     };
   }, [round]);
   if (!round)
-    return msg === "סיום" ? (
+    return exhausted ? (
+      <section className="panel exhausted">
+        <Disc3 size={40} color="#1ed760" style={{ margin: "auto" }} />
+        <h1>{msg}</h1>
+        <p>
+          כל שיר מושמע פעם אחת ביום. אפשר לבחור נושא אחר ולהמשיך עם אותו ניקוד,
+          או לחזור אחרי חצות לפי שעון ישראל.
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = new FormData(e.target);
+            settings = save("settings", {
+              ...settings,
+              genre: form.get("genre"),
+              decade: form.get("decade"),
+            });
+            special.current = null;
+            next(number);
+          }}
+        >
+          <label>
+            סגנון מוזיקלי
+            <select
+              name="genre"
+              defaultValue={genre === "mixed" ? genre : "mixed"}
+            >
+              {genres.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            תקופה
+            <select name="decade" defaultValue="all">
+              {periods.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="cta">המשך משחק</button>
+        </form>
+      </section>
+    ) : msg === "סיום" ? (
       <>
         <h1>תוצאות הערב</h1>
         {read("party", []).map((r) => (
@@ -762,6 +897,11 @@ function Game({ update }) {
     ) : (
       <>
         <p>{msg}</p>
+        {failed && (
+          <button className="cta" onClick={() => next(number)}>
+            נסו שוב
+          </button>
+        )}
         {genre === "mine" && (
           <a className="cta" href={href("profile")}>
             בחירת זמרים בפרופיל
@@ -821,7 +961,7 @@ function Game({ update }) {
       </div>
       <p className="mt-2.5 text-center text-[11px] text-white/30">
         {period(decade)} · {category(genre)} · רמת {level(difficulty)} ·{" "}
-        {round.size} שירים
+        {round.size === 1 ? "שיר אחרון בנושא" : round.size + " שירים זמינים"}
       </p>
       {result ? (
         <>

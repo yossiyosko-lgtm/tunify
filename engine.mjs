@@ -14,11 +14,8 @@ export function shuffle(items) {
 }
 export function draw(pool, seen, last, difficulty = "medium", votes = {}) {
   const used = new Set(seen);
-  let rest = pool.filter((s) => !used.has(s.id));
-  if (!rest.length) {
-    seen = [];
-    rest = pool;
-  }
+  const rest = pool.filter((s) => !used.has(s.id));
+  if (!rest.length) return null;
   const varied = rest.filter((s) => s.artist !== last?.artist);
   const fresh = rest.filter((s) => s.id !== last?.id);
   const candidates = varied.length ? varied : fresh.length ? fresh : rest;
