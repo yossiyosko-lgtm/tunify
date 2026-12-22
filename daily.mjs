@@ -1,4 +1,4 @@
-import { normalize } from "./artists.mjs";
+import { signatures } from "./artists.mjs";
 import { draw } from "./engine.mjs";
 const israel = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Asia/Jerusalem",
@@ -7,22 +7,7 @@ const israel = new Intl.DateTimeFormat("sv-SE", {
   day: "2-digit",
 });
 export const dayKey = (date = new Date()) => israel.format(date);
-export function signatures(song) {
-  const title =
-    normalize(
-      song.title.replace(
-        /\s*(?:\(|\[|[-–—] )(?:[^)\]]*?)(?:live|remix|edit|version|acoustic|remaster|feat\.|eurovision|rerecorded|הופעה|גרס[אה]|רמיקס|אקוסטי|\d{4}).*$/i,
-        "",
-      ),
-    ) || normalize(song.title);
-  const keys = ["track:" + song.id];
-  if (title) {
-    if (song.artistId) keys.push("artist:" + song.artistId + ":" + title);
-    for (const name of [song.artist, song.alias])
-      if (name) keys.push("name:" + normalize(name) + ":" + title);
-  }
-  return [...new Set(keys)];
-}
+export { signatures };
 export function unused(pool, seen) {
   const used = new Set(seen);
   return pool.filter((song) => !signatures(song).some((k) => used.has(k)));

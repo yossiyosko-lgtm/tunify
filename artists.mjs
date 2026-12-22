@@ -133,20 +133,53 @@ export async function searchSongs(term) {
       title: r.trackName,
     }));
 }
-const songTitle = (s) =>
-  normalize(
-    s.title
+
+// Only remove marked version descriptions. Keep meaningful subtitles.
+const version =
+  /\b(?:re-?mix(?:ed)?|rmx|mix|edit|version|remaster(?:ed)?|live|acoustic|unplugged|instrumental|eurovision|re-?recorded|feat|ft|featuring|extended|sped up|slowed|radio cut|rework|dub|karaoke)\b|רימיקס|רמיקס|מיקס|גרס[התא]|גירס[התא]|אקוסטי|הופעה|ביצוע חי|לייב|עריכת רדיו|חידוש|^\d{4}$/i;
+function baseTitle(title) {
+  let text = title.normalize("NFKC").trim();
+  let previous;
+  do {
+    previous = text;
+    text = text
+      .replace(/\s*[(\[]([^()[\]]*)[)\]]/g, (full, label) =>
+        version.test(label.trim()) ? "" : full,
+      )
+      .replace(/\s*[-–—|:]\s+([^-–—|:]+)$/u, (full, label) =>
+        version.test(label.trim()) ? "" : full,
+      )
       .replace(
-        /\s+[([][^)\]]*(version|remaster|eurovision|rerecorded|edit|feat\.|^\d{4})[^)\]]*[)\]]/gi,
+        /\s+(?:(?:original|club|dance|extended|radio|dj)\s+(?:mix|edit)|remix|rmx|רימיקס|רמיקס|feat\.?\s+.+|ft\.\s+.+)$/i,
         "",
       )
-      .replace(/\s+\(\d{4}\)$/, ""),
-  );
+      .trim();
+  } while (text && previous !== text);
+  return text || title;
+}
+const songTitle = (s) => normalize(baseTitle(s.title));
+export function signatures(song) {
+  const title = songTitle(song);
+  const keys = song.id != null ? ["track:" + song.id] : [];
+  if (title) {
+    if (song.artistId) keys.push("artist:" + song.artistId + ":" + title);
+    const names = new Set([song.artist, song.alias].filter(Boolean));
+    for (const name of names) {
+      const main = name.split(
+        /\s+(?:feat\.?|ft\.?|featuring|with|מארח(?:ת)?|בשיתוף)\s+/i,
+      )[0];
+      keys.push("name:" + normalize(main) + ":" + title);
+      if (baseTitle(song.title) !== song.title.trim() && names.size === 1) {
+        const lead = main.split(/\s+[&x×]\s+|,\s+/i)[0];
+        if (lead) keys.push("name:" + normalize(lead) + ":" + title);
+      }
+    }
+  }
+  return [...new Set(keys)];
+}
 export function isMatch(a, b) {
-  return (
-    a.id === b.id ||
-    (songTitle(a) === songTitle(b) && sameArtist(fromSong(a), fromSong(b)))
-  );
+  const keys = new Set(signatures(a));
+  return signatures(b).some((key) => keys.has(key));
 }
 export function findSongs(query, local, remote) {
   const q = normalize(query);

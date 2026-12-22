@@ -47,3 +47,43 @@ test("server rejects prepared track claimed in another tab", async () => {
   });
   assert.equal(result.song, other);
 });
+import { isMatch } from "./artists.mjs";
+test("answers and daily exclusion agree in both directions", () => {
+  for (const suffix of [
+    " (DJ Remix)",
+    " [Extended Club Mix]",
+    " - Radio Edit",
+    " (Live at Wembley)",
+    " (גרסה אקוסטית)",
+    " - רמיקס",
+    " (feat. Sam) [Remastered 2025]",
+    " (Slowed + Reverb)",
+    " Remix",
+  ]) {
+    const remix = {
+      ...hit,
+      id: 9,
+      title: hit.title + suffix,
+      artist: "ABBA & DJ",
+      artistId: 99,
+    };
+    for (const [a, b] of [
+      [hit, remix],
+      [remix, hit],
+    ]) {
+      assert.ok(isMatch(a, b), suffix);
+      assert.deepEqual(unused([b], signatures(a)), []);
+      assert.ok(signatures(a).length <= 4);
+    }
+  }
+});
+test("different artists and meaningful subtitles stay distinct", () => {
+  for (const b of [
+    { ...hit, id: 4, artist: "Other" },
+    { ...hit, id: 5, title: "Waterloo (Part Two)" },
+    { ...hit, id: 6, title: "Waterloo (Deliver Me)" },
+  ]) {
+    assert.equal(isMatch(hit, b), false);
+    assert.deepEqual(unused([b], signatures(hit)), [b]);
+  }
+});
