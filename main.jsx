@@ -1,3 +1,4 @@
+import { enableFeedback, resultTransition } from "./feedback.mjs";
 import { identity } from "./supabase/functions/tunify-register/identity.mjs";
 import { dayKey, signatures, unused, selectDaily } from "./daily.mjs";
 import { genres, periods } from "./Home";
@@ -373,6 +374,7 @@ function App() {
       />
     );
   const start = () => {
+    enableFeedback();
     players = [];
     if (settings.genre === "mine" && !profile.artists.length)
       return go("profile");
@@ -489,6 +491,18 @@ function Profile({ page, update }) {
           profile={profile}
           update={update}
           connected={!!account.id}
+          loadBoard={async () => {
+            try {
+              const id = await sync(profile);
+              return {
+                id,
+                rows: await rpc("tunify_board", { my_badge: id }),
+                failed: !!profile.stats.rounds && !id,
+              };
+            } catch {
+              return { failed: true };
+            }
+          }}
         />
         <Account account={account} />
         <ArtistPicker
@@ -572,6 +586,11 @@ function Game({ update }) {
 
     sendVote(key);
   }
+  const transition = useRef(null);
+  function stopTransition() {
+    transition.current?.();
+    transition.current = null;
+  }
   const prepared = useRef(null),
     [waiting, wait] = useState(false);
   const lock = useRef(false),
@@ -590,6 +609,7 @@ function Game({ update }) {
   const requestId = useRef(0);
   const [blocked, setBlocked] = useState(false);
   async function next(n) {
+    stopTransition();
     const { genre, decade, difficulty } = settings;
     empty(false);
     fail(false);
@@ -766,6 +786,7 @@ function Game({ update }) {
     next(1);
     return () => {
       ++requestId.current;
+      stopTransition();
       audio.pause();
     };
   }, []);
@@ -816,8 +837,8 @@ function Game({ update }) {
     audio.onwaiting = audio.onerror = null;
     audio.onended = () => play(false);
     audio.onplaying = () => play(true);
-    if (audio.ended) play(false);
-    else if (audio.paused) audio.play().catch(() => play(false));
+    play(false);
+    transition.current = resultTransition(audio, outcome, () => play(false));
     if (
       !navigator.connection?.saveData &&
       (!party || number < players.length * 3)
@@ -833,6 +854,7 @@ function Game({ update }) {
     }
   }
   function playSample() {
+    enableFeedback();
     const request = requestId.current;
     wait(true);
     setBlocked(false);
@@ -1004,8 +1026,9 @@ function Game({ update }) {
       {result ? (
         <>
           <button
-            className="preview-control"
+            className={"preview-control cue-" + result.outcome}
             onClick={() => {
+              stopTransition();
               if (audio.paused) {
                 audio.play().catch(() => play(false));
               } else {

@@ -1,8 +1,8 @@
+import { Share } from "./Share";
 import React, { useState, useEffect } from "react";
 import {
   Pencil,
   Check,
-  Share2,
   Play,
   Timer,
   Target,
@@ -39,10 +39,9 @@ const faces = [
   "🪩",
   "🔥",
 ];
-export function PlayerCard({ profile: p, update, connected }) {
+export function PlayerCard({ profile: p, update, connected, loadBoard }) {
   const [edit, toggle] = useState(false),
-    [name, type] = useState(p.name),
-    [notice, say] = useState("");
+    [name, type] = useState(p.name);
   const s = p.stats,
     r = rank(p.totalScore),
     accuracy = s.rounds ? Math.round((100 * s.hits) / s.rounds) + "%" : "—";
@@ -54,28 +53,6 @@ export function PlayerCard({ profile: p, update, connected }) {
     [Activity, "רצף נוכחי", p.streak],
     [Disc3, "סיבובים", fmt(s.rounds)],
   ];
-  async function share() {
-    const text = [
-      (p.name || "שחקן") + " · " + r.label + " ב־Tunify",
-      fmt(p.totalScore) + " נק׳",
-      s.rounds ? "דיוק " + accuracy : "",
-      s.hits ? "שיא מהירות " + sec(s.fastest) : "",
-      "מצליחים לעקוף אותי?",
-    ]
-      .filter(Boolean)
-      .join(" · ");
-    const url = "https://created-byai.github.io/tunify/";
-    try {
-      if (navigator.share)
-        await navigator.share({ title: "Tunify", text, url });
-      else {
-        await navigator.clipboard.writeText(text + " " + url);
-        say("ההישג הועתק לשיתוף");
-      }
-    } catch (e) {
-      if (e.name !== "AbortError") say(text + " " + url);
-    }
-  }
   return (
     <section className="player">
       <div className="sleeve">
@@ -176,12 +153,8 @@ export function PlayerCard({ profile: p, update, connected }) {
           <Play size={16} fill="currentColor" />
           משחק חדש
         </a>
-        <button onClick={share}>
-          <Share2 size={16} />
-          שתף את ההישג שלי
-        </button>
+        <Share profile={p} load={loadBoard} />
       </div>
-      {notice && <small role="status">{notice}</small>}
       <small>
         {connected ? "פרופיל Tunify" : "הפרופיל שמור במכשיר הזה"} ·{" "}
         <bdi>{p.deviceId.slice(0, 8)}</bdi>

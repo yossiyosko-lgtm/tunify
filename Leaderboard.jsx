@@ -1,3 +1,4 @@
+import { Share } from "./Share";
 import React, { useEffect, useState } from "react";
 import { Trophy, RefreshCw } from "lucide-react";
 const fmt = (n) => n.toLocaleString("en-US");
@@ -86,6 +87,7 @@ export function Board({ profile, update, sync, rpc }) {
         <span>{profile.name} · הניקוד שלי</span>
         <b>{fmt(profile.totalScore)} נק׳</b>
       </div>
+      {!data.loading && <Share board profile={profile} load={() => data} />}
       <p>ניקוד מצטבר במשחק אישי · עד 50 מובילים</p>
       {data.failed ? (
         <p role="alert">לא כל הנתונים הסתנכרנו. הניקוד שלך שמור בדפדפן.</p>
