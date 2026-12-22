@@ -1,0 +1,145 @@
+body {
+  background: #0b0b0b;
+  color: white;
+  font-family: Heebo, sans-serif;
+}
+button,
+a {
+  cursor: pointer;
+}
+header {
+  position: sticky;
+  top: 0;
+  background: #0b0b0bd9;
+  backdrop-filter: blur(24px);
+  z-index: 40;
+  border-bottom: 1px solid #ffffff0d;
+}
+header > div,
+header a,
+nav,
+.links,
+.row,
+.cta,
+.back,
+header i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+header > div {
+  max-width: 1024px;
+  margin: auto;
+  padding: 0 24px;
+  height: 64px;
+}
+header a,
+.links {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffffaa;
+}
+header a:hover,
+.links a:hover,
+.back:hover {
+  color: #1ed760;
+}
+header i {
+  background: linear-gradient(135deg, #1ed760, #0f7a37);
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  color: black;
+}
+header > div > a:first-child {
+  font-weight: 900;
+  font-size: 19px;
+  color: white;
+  margin-left: auto;
+}
+nav a,
+header > div > a:last-child {
+  padding: 7px 14px;
+  border-radius: 40px;
+}
+nav a:first-child,
+header > div > a:last-child {
+  background: #ffffff10;
+  color: white;
+}
+.panel {
+  width: min(92%, 520px);
+  margin: 5vh auto;
+  text-align: center;
+  background: linear-gradient(160deg, #11251a, #121212 45%);
+  border: 1px solid #ffffff15;
+  padding: 26px;
+  border-radius: 30px;
+  box-shadow: 0 0 120px #1db95412;
+}
+.panel h1 {
+  font-size: 30px;
+  font-weight: 900;
+  margin: 18px auto;
+}
+.panel p,
+.back {
+  margin: 20px auto;
+  color: #ffffffa8;
+  font-size: 14px;
+}
+.panel input,
+.answer,
+.cta {
+  display: flex;
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 24px;
+  background: #ffffff09;
+  border: 1px solid #ffffff20;
+  margin: 12px auto;
+}
+.answer {
+  justify-content: center;
+}
+.answer:hover {
+  border-color: #1ed760;
+}
+.answer:disabled {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+.cta {
+  background: #1db954;
+  color: black;
+  font-weight: 900;
+}
+.cta:hover {
+  background: #1ed760;
+}
+.row {
+  justify-content: space-between;
+  padding: 14px 0;
+  border-bottom: 1px solid #ffffff12;
+}
+.panel img {
+  margin: 24px auto;
+  border-radius: 16px;
+}
+.panel progress {
+  width: 100%;
+  accent-color: #1ed760;
+}
+.links {
+  margin: 18px auto;
+  color: #1ed760;
+}
+@media (max-width: 640px) {
+  nav {
+    display: none;
+  }
+  header > div {
+    padding: 0 14px;
+  }
+}
