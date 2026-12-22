@@ -837,8 +837,7 @@ function Game({ update }) {
     audio.onwaiting = audio.onerror = null;
     audio.onended = () => play(false);
     audio.onplaying = () => play(true);
-    play(false);
-    transition.current = resultTransition(audio, outcome, () => play(false));
+    play(!audio.paused && !audio.ended);
     if (
       !navigator.connection?.saveData &&
       (!party || number < players.length * 3)
@@ -896,6 +895,11 @@ function Game({ update }) {
       audio.onplaying = audio.onended = audio.onerror = audio.onwaiting = null;
     };
   }, [round]);
+  useLayoutEffect(() => {
+    if (!result) return;
+    transition.current = resultTransition(audio, result.outcome);
+    return stopTransition;
+  }, [result]);
   if (!round)
     return exhausted ? (
       <section className="panel exhausted">

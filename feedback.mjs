@@ -9,42 +9,38 @@ export function enableFeedback() {
   }
 }
 
+// Offsets follow the label attack, cover reveal and settling accent.
 const phrases = {
   correct: [
     [0, 523],
-    [0.095, 659],
-    [0.19, 784],
-    [0.315, 1047],
-    [0.315, 523],
-    [0.46, 1319],
+    [0.067, 659],
+    [0.135, 784],
+    [0.135, 1047],
   ],
   artist: [
-    [0, 440],
-    [0.14, 554],
-    [0.29, 659],
+    [0, 523],
+    [0.095, 659],
   ],
   miss: [
     [0, 392],
-    [0.16, 330],
-    [0.32, 247],
-    [0.32, 165],
+    [0.105, 294],
   ],
 };
-function chime(outcome, volume) {
-  if (!volume || context?.state !== "running") return;
+function chime(outcome, level) {
+  if (!level || context?.state !== "running") return;
   const bus = context.createGain();
-  bus.gain.value = volume * 0.105;
+  bus.gain.value = 0.112 * level;
   bus.connect(context.destination);
-  const start = context.currentTime + 0.055;
+  const start = context.currentTime + 0.018;
   for (const [offset, hz] of phrases[outcome] ?? phrases.miss) {
     const at = start + offset;
     for (const harmonic of [1, 2]) {
       const tone = context.createOscillator(),
         env = context.createGain();
       tone.frequency.value = hz * harmonic;
-      const decay = harmonic === 1 ? 0.44 : 0.18;
+      const decay = harmonic === 1 ? 0.195 : 0.09;
       env.gain.setValueAtTime(0, at);
-      env.gain.linearRampToValueAtTime(harmonic === 1 ? 1 : 0.16, at + 0.009);
+      env.gain.linearRampToValueAtTime(harmonic === 1 ? 1 : 0.13, at + 0.006);
       env.gain.exponentialRampToValueAtTime(0.0001, at + decay);
       tone.connect(env).connect(bus);
       tone.start(at);
@@ -53,49 +49,34 @@ function chime(outcome, volume) {
   }
   return bus;
 }
-
-export function resultTransition(audio, outcome, onBlocked) {
-  const volume = audio.volume;
-  const ended = audio.ended;
-  audio.pause();
+const smooth = (x) => x * x * (3 - 2 * x);
+export function musicLevel(ms) {
+  if (ms >= 410) return 1;
+  if (ms < 55) return 1 - 0.82 * smooth(Math.max(0, ms) / 55);
+  if (ms <= 155) return 0.18;
+  return 0.18 + 0.82 * smooth((ms - 155) / 255);
+}
+export function resultTransition(audio, outcome) {
   enableFeedback();
-  let bus,
-    frame,
-    stopped = false;
+  const volume = audio.volume;
+  let bus, frame;
   try {
     bus = chime(outcome, audio.muted ? 0 : volume);
   } catch {}
-  const timer = setTimeout(
-    async () => {
-      bus?.disconnect();
-      bus = null;
-      if (ended || audio.ended) return;
-      audio.volume = volume * 0.035;
-      try {
-        await audio.play();
-      } catch {
-        if (!stopped) {
-          audio.volume = volume;
-          onBlocked();
-        }
-        return;
-      }
-      if (stopped) return;
-      const start = performance.now();
-      function fade() {
-        const x = Math.min(1, (performance.now() - start) / 650);
-        audio.volume = volume * (0.035 + 0.965 * x * x * (3 - 2 * x));
-        if (x < 1) frame = requestAnimationFrame(fade);
-      }
-      fade();
-    },
-    bus ? (outcome === "correct" ? 890 : 760) : 100,
-  );
-  return () => {
-    stopped = true;
-    clearTimeout(timer);
+  if (!bus) return () => {};
+  const start = performance.now();
+  function reset() {
     cancelAnimationFrame(frame);
-    bus?.disconnect();
+    bus.disconnect();
     audio.volume = volume;
-  };
+  }
+  function mix() {
+    const elapsed = performance.now() - start;
+    if (elapsed >= 410) return reset();
+    if (!audio.ended && !audio.paused)
+      audio.volume = volume * musicLevel(elapsed);
+    frame = requestAnimationFrame(mix);
+  }
+  frame = requestAnimationFrame(mix);
+  return reset;
 }

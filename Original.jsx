@@ -195,7 +195,7 @@ function De({
               bg: `rgba(233,20,41,0.14)`,
             };
   return (0, y.jsxs)(`div`, {
-    className: `animate-pop-in mt-6 flex flex-col items-center`,
+    className: `round-reveal mt-6 flex flex-col items-center`,
     children: [
       (0, y.jsx)(`span`, {
         className: `rounded-full px-3.5 py-1.5 text-xs font-black tracking-wide`,
