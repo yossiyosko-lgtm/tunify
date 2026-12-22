@@ -398,3 +398,71 @@
 .welcome input {
   font-size: 16px;
 }
+.visibility {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid #ffffff18;
+  border-radius: 20px;
+  background: #121413;
+  text-align: center;
+}
+.visibility div {
+  display: flex;
+  gap: 5px;
+  margin: 12px 0;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.visibility button {
+  border-radius: 22px;
+  border: 1px solid #ffffff20;
+  padding: 7px 12px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.visibility button[aria-pressed="true"] {
+  background: #1ed760;
+  color: #08150b;
+}
+.visibility small {
+  color: #bbc6be;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.score-board > svg {
+  margin: auto;
+  color: #f6ce5b;
+}
+.rank-row,
+.own-score,
+.score-board .refresh {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  font-size: 14px;
+  border-radius: 15px;
+}
+.rank-row bdi,
+.own-score span {
+  flex: 1;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.rank-row span {
+  color: #a1aaa5;
+  min-width: 20px;
+}
+.rank-row b,
+.own-score b {
+  color: #64eb91;
+}
+.own-score,
+.rank-row.me {
+  background: #1ed76015;
+  border: 1px solid #1ed76038;
+}
+.score-board .refresh {
+  margin: 10px auto;
+  color: #bccec2;
+}

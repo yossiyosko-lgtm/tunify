@@ -1,3 +1,5 @@
+import { Board, Visibility } from "./Leaderboard";
+import { scoreSync } from "./leaderboard.mjs";
 import { Account, Welcome } from "./Account";
 import { syncStore } from "./account.mjs";
 import { PlayerCard, Community } from "./PlayerCard";
@@ -83,12 +85,6 @@ async function googleClient() {
     },
   ));
 }
-let client;
-const connect = async () =>
-  (client ??= (await import("@supabase/supabase-js")).createClient(
-    env.VITE_SUPABASE_URL,
-    env.VITE_SUPABASE_ANON_KEY,
-  ));
 const read = (k, d) => JSON.parse(localStorage.getItem(k) ?? "null") ?? d;
 function save(k, v) {
   localStorage.setItem(k, JSON.stringify(v));
@@ -168,10 +164,19 @@ const rpc = async (name, data) => {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(data),
+    keepalive: name === "save_browser_score",
     signal: AbortSignal.timeout(9000),
   });
   if (!res.ok) throw Error(res.status);
-  if (name === "discovery" || name === "tunify_community") return res.json();
+  if (
+    [
+      "discovery",
+      "tunify_community",
+      "tunify_board",
+      "save_browser_score",
+    ].includes(name)
+  )
+    return res.json();
 };
 async function refreshSongs(started) {
   const { genre, decade } = settings;
@@ -210,12 +215,35 @@ window.addEventListener("online", flush);
 flush();
 refreshSongs(false).catch(() => {});
 
+const sync = scoreSync((payload) => rpc("save_browser_score", payload));
+window.addEventListener("online", () => sync(profile));
 let players = [];
 const label = (s) => s.title + " · " + s.artist;
 function App() {
   const [page, set] = useState(route()),
     [, refresh] = useState(0);
   refreshAccount = () => refresh((x) => x + 1);
+  useEffect(() => {
+    function onStorage({ key, newValue }) {
+      if (cloud || key !== "player" || !newValue) return;
+      const saved = JSON.parse(newValue);
+      if (saved.boardKey === profile.boardKey) {
+        profile = saved;
+        refreshAccount();
+      }
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+  useEffect(() => {
+    if (db && profile.boardKey) sync(profile);
+  }, [
+    profile.totalScore,
+    profile.stats.rounds,
+    profile.boardMode,
+    profile.name,
+    profile.boardKey,
+  ]);
   useEffect(() => {
     let active = true;
     async function resolveSaved() {
@@ -382,7 +410,7 @@ function App() {
               <button className="cta">מתחילים לשחק</button>
             </form>
           ) : page === "social" ? (
-            <Board />
+            <Board profile={profile} update={update} sync={sync} rpc={rpc} />
           ) : (
             <Profile update={update} page={page} />
           )}
@@ -395,6 +423,7 @@ function App() {
   );
 }
 async function community() {
+  await sync(profile);
   const [data, local, euro] = await Promise.all([
     rpc("tunify_community", {}),
     catalog,
@@ -428,8 +457,8 @@ function Profile({ page, update }) {
             go(profile.name ? "play" : "name");
           }}
         />
-        {db && profile.name && <Publish />}
-        {db && <Community load={community} />}
+        {db && <Visibility profile={profile} update={update} sync={sync} />}
+        {db && <Community key={profile.boardMode} load={community} />}
       </>
     );
   const h = profile.history;
@@ -469,113 +498,6 @@ function Profile({ page, update }) {
           ) : (
             <b dir="ltr">{s.points}</b>
           )}
-        </div>
-      ))}
-    </>
-  );
-}
-function Publish() {
-  const [open, show] = useState(false),
-    [notice, say] = useState("");
-  async function publish(e) {
-    e.preventDefault();
-    try {
-      const api = await connect(),
-        form = new FormData(e.currentTarget || e.target);
-      const credentials = {
-        email: form.get("email"),
-        password: form.get("password"),
-      };
-      const signup = e.nativeEvent.submitter.value === "signup";
-      const { data, error } = await (signup
-        ? api.auth.signUp(credentials)
-        : api.auth.signInWithPassword(credentials));
-      if (error) throw error;
-      if (!data.session)
-        return say("אשרו את כתובת הדוא״ל בהודעה שקיבלתם ואז התחברו כאן.");
-      const result = await api.from("tunify_scores").upsert({
-        player: data.user.id,
-        name: profile.name,
-        points: profile.totalScore,
-      });
-      await api.auth.signOut({ scope: "local" });
-      if (result.error) throw result.error;
-      go("social");
-    } catch {
-      say("הפרסום נכשל. בדקו את פרטי ההתחברות ואת החיבור לרשת.");
-    }
-  }
-  if (account.id)
-    return (
-      <>
-        <button
-          className="cta"
-          onClick={async () => {
-            const { error } = await cloudApi.from("tunify_scores").upsert({
-              player: account.id,
-              name: profile.name,
-              points: profile.totalScore,
-            });
-            if (error) say("הפרסום נכשל. נסו שוב.");
-            else go("social");
-          }}
-        >
-          פרסום השם והניקוד בטבלה הציבורית
-        </button>
-        <p>{notice}</p>
-      </>
-    );
-  return !open ? (
-    <button className="cta" onClick={() => show(true)}>
-      פרסום השם והניקוד בטבלה הציבורית
-    </button>
-  ) : (
-    <form onSubmit={publish}>
-      <input type="email" name="email" placeholder="דוא״ל" required />
-      <input
-        type="password"
-        name="password"
-        placeholder="סיסמה"
-        minLength={8}
-        required
-      />
-      <button className="cta">התחברות ופרסום</button>
-      <button value="signup">הרשמה</button>
-      <p>{notice}</p>
-    </form>
-  );
-}
-function Board() {
-  const [rows, set] = useState(read("party", [])),
-    [error, fail] = useState(false);
-  useEffect(() => {
-    if (db)
-      connect()
-        .then((api) =>
-          api
-            .from("tunify_scores")
-            .select("name,points")
-            .order("points", { ascending: false })
-            .limit(50)
-            .then(({ data, error }) => (error ? fail(true) : set(data))),
-        )
-        .catch(() => fail(true));
-  }, []);
-  return (
-    <>
-      <h1>טבלת מובילים</h1>
-      <p>
-        {error
-          ? "טעינת הדירוג נכשלה"
-          : db
-            ? "דירוג קהילתי בדיווח עצמי"
-            : "תוצאות ערב החברים האחרון במכשיר הזה"}
-      </p>
-      {!rows.length && "עדיין אין תוצאות"}
-      {rows.map((r, i) => (
-        <div className="row" key={i}>
-          {i + 1}. {r.name}
-          <b>{r.points ?? r.totalScore} נק׳</b>
         </div>
       ))}
     </>
@@ -1071,6 +993,11 @@ async function boot() {
   }
   if (route() === "name" && profile.name)
     history.replaceState(null, "", root.href);
+  if (!profile.boardKey) {
+    profile = { ...profile, boardKey: crypto.randomUUID() };
+    if (cloud) cloud.save(profile);
+    else save("player", profile);
+  }
   app.render(<App />);
 }
 boot();

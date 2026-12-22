@@ -21,3 +21,7 @@ The original Base44 player and scorecard presentation is adapted in Original.jsx
 The organization root is reserved. Publish dist under tunify/ on the organization Pages branch. Do not overwrite unrelated folders. The personal repository's Pages deployment is a project site, so it serves dist directly.
 
 The guest profile remains in localStorage. To enable account sync configure Google in Supabase Auth, enable the provider and allow https://created-byai.github.io/tunify/ as an OAuth return URL. Register https://hikudbdzxqpfiekgeodq.supabase.co/auth/v1/callback in the web OAuth client at Google. Store OAuth secrets only in provider settings. The login button appears automatically when the Auth settings endpoint reports Google enabled. Signed-in users restore at page load. Concurrent revisions prompt a choice. Cloud profiles use private RLS rows and public leaderboard publication is a separate action.
+
+## Browser leaderboard
+
+The active single-player profile syncs its cumulative score and number of rounds on opening the site and after each round. An opaque random writer key is separate from the public badge. Browser names are opt-in. Hiding a score excludes it from the public ranking. No retroactive access to devices that have not reopened the site is possible. Clearing browser data can leave an old alias and create a new one. Party totals are excluded. Scores remain client-reported.

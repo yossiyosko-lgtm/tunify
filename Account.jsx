@@ -102,7 +102,10 @@ export function Welcome({ account, choose }) {
     <main className="panel welcome">
       <Disc3 size={54} />
       <h1>איך קוראים לך?</h1>
-      <p>בוחרים שם פעם אחת. בפעם הבאה נזכור אותו בדפדפן הזה.</p>
+      <p>
+        בוחרים שם פעם אחת. נזכור אותו בדפדפן הזה. הניקוד יוצג בטבלה בכינוי
+        אוטומטי. אפשר לשנות זאת בפרופיל.
+      </p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
