@@ -997,7 +997,12 @@ function Game({ update }) {
                 className="mx-auto mt-3 flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-semibold text-white/50 transition-all hover:border-white/25 hover:text-white active:scale-95"
               >
                 <SkipForward size={14} />
-                אני לא מכיר את השיר הזה
+                <span>אני לא מכיר את השיר הזה</span>
+                {p.totalScore > 0 && (
+                  <bdi dir="ltr" style={{ color: "#ffb68f" }}>
+                    {score("skip", 0, difficulty, 0, 0, p.totalScore)} נק׳
+                  </bdi>
+                )}
               </button>
               <button
                 className="mx-auto mt-3 flex items-center gap-1.5 text-[11px] font-semibold text-white/35 transition-colors hover:text-white/70"

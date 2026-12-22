@@ -18,7 +18,7 @@ test("score and penalties", () => {
   assert.equal(score("correct", 1000, "medium", 0, 0, 0), 703);
   assert.equal(score("correct", 1000, "medium", 1, 4, 0), 680);
   assert.equal(score("timeout", 30000, "medium", 0, 0, 7), -7);
-  assert.equal(score("skip", 2000, "medium", 0, 0, 50), 0);
+  assert.equal(score("skip", 2000, "medium", 0, 0, 50), -10);
   for (let i = 0; i < 30000; i += 100)
     assert.ok(
       score("correct", i, "easy", 0, 0, 0) >=
@@ -113,4 +113,16 @@ test("late Apple results preserve all visible rows, including order and identity
     [1, 2, 3],
   );
   before.forEach((row, index) => assert.equal(after[index], row));
+});
+
+test("skip costs up to ten points regardless of difficulty or streak", () => {
+  for (const [balance, change] of [
+    [0, 0],
+    [3, -3],
+    [10, -10],
+    [120, -10],
+  ]) {
+    assert.equal(score("skip", 18000, "hard", 3, 5, balance), change);
+  }
+  assert.equal(score("timeout", 30000, "hard", 0, 0, 120), -30);
 });

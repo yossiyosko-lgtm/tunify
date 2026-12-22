@@ -31,7 +31,8 @@ export function draw(pool, seen, last, difficulty = "medium", votes = {}) {
   return { song, seen: [...seen, song.id] };
 }
 export function score(outcome, ms, difficulty, wrong, streak, balance) {
-  if (outcome === "timeout") return -Math.min(30, balance);
+  if (outcome === "skip" || outcome === "timeout")
+    return -Math.min(outcome === "skip" ? 10 : 30, balance) || 0;
   if (outcome === "artist") return 2;
   if (outcome !== "correct" || ms >= 30000) return 0;
   const speed = Math.max(0, 1 - Math.max(0, ms - 1500) / 27000) ** 1.25;
