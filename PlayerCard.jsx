@@ -39,7 +39,7 @@ const faces = [
   "🪩",
   "🔥",
 ];
-export function PlayerCard({ profile: p, update }) {
+export function PlayerCard({ profile: p, update, connected }) {
   const [edit, toggle] = useState(false),
     [name, type] = useState(p.name),
     [notice, say] = useState("");
@@ -64,7 +64,7 @@ export function PlayerCard({ profile: p, update }) {
     ]
       .filter(Boolean)
       .join(" · ");
-    const url = "https://created-byai.github.io/";
+    const url = "https://created-byai.github.io/tunify/";
     try {
       if (navigator.share)
         await navigator.share({ title: "Tunify", text, url });
@@ -183,7 +183,8 @@ export function PlayerCard({ profile: p, update }) {
       </div>
       {notice && <small role="status">{notice}</small>}
       <small>
-        הפרופיל שמור במכשיר הזה · <bdi>{p.deviceId.slice(0, 8)}</bdi>
+        {connected ? "פרופיל Google" : "הפרופיל שמור במכשיר הזה"} ·{" "}
+        <bdi>{p.deviceId.slice(0, 8)}</bdi>
       </small>
     </section>
   );

@@ -1,3 +1,5 @@
+import { Account, Welcome } from "./Account";
+import { syncStore } from "./account.mjs";
 import { PlayerCard, Community } from "./PlayerCard";
 import { recover, countRound } from "./stats.mjs";
 import { Disc, Timeline, colorFor, warning, Result } from "./Original";
@@ -28,6 +30,59 @@ import { draw, score } from "./engine.mjs";
 import "./ui.css";
 const env = import.meta.env;
 const db = !!env.VITE_SUPABASE_URL;
+const cloudKey = "tunify-google-session";
+let cloud,
+  cloudApi,
+  refreshAccount = () => {};
+const account = {
+  status: "ready",
+  async login() {
+    const api = await googleClient();
+    const { error } = await api.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: "https://created-byai.github.io/tunify/",
+        queryParams: { prompt: "select_account" },
+      },
+    });
+    if (error) throw error;
+  },
+  async logout() {
+    await cloud?.flush();
+    if (
+      cloud?.dirty() &&
+      !confirm(
+        "יש שינויים שטרם סונכרנו. הם יישמרו בדפדפן עד הכניסה הבאה לחשבון. להתנתק?",
+      )
+    )
+      return;
+    const { error } = await cloudApi.auth.signOut({ scope: "local" });
+    if (error) throw error;
+    if (!cloud?.dirty())
+      localStorage.removeItem("tunify:account:" + account.id);
+    location.replace(root.href);
+  },
+  resolve(useLocal) {
+    const chosen = cloud.resolve(useLocal);
+    if (!useLocal && chosen) {
+      profile = chosen;
+      refreshAccount();
+    }
+  },
+};
+async function googleClient() {
+  return (cloudApi ??= (await import("@supabase/supabase-js")).createClient(
+    env.VITE_SUPABASE_URL,
+    env.VITE_SUPABASE_ANON_KEY,
+    {
+      auth: {
+        storageKey: cloudKey,
+        flowType: "pkce",
+        detectSessionInUrl: false,
+      },
+    },
+  ));
+}
 let client;
 const connect = async () =>
   (client ??= (await import("@supabase/supabase-js")).createClient(
@@ -160,6 +215,7 @@ const label = (s) => s.title + " · " + s.artist;
 function App() {
   const [page, set] = useState(route()),
     [, refresh] = useState(0);
+  refreshAccount = () => refresh((x) => x + 1);
   useEffect(() => {
     let active = true;
     async function resolveSaved() {
@@ -182,7 +238,9 @@ function App() {
     };
   }, [page]);
   const update = (data) => {
-    profile = save("player", { ...profile, ...data });
+    profile = { ...profile, ...data };
+    if (cloud) cloud.save(profile);
+    else save("player", profile);
     refresh((x) => x + 1);
   };
   useEffect(() => {
@@ -208,6 +266,8 @@ function App() {
     document.addEventListener("click", navigate);
     window.onpopstate = () => {
       audio.pause();
+      if (route() === "name" && profile.name)
+        history.replaceState(null, "", root.href);
       set(route());
       window.scrollTo(0, 0);
     };
@@ -228,6 +288,19 @@ function App() {
         play: "זיהוי שירים",
       }[page] || "טריוויה מוזיקלית") + " · Tunify";
   }, [page]);
+  if (!profile.name)
+    return (
+      <Welcome
+        account={account}
+        choose={(name) => {
+          update({ name });
+          if (page === "name") {
+            history.replaceState(null, "", root.href);
+            set("");
+          }
+        }}
+      />
+    );
   const start = () => {
     players = [];
     if (settings.genre === "mine" && !profile.artists.length)
@@ -276,7 +349,7 @@ function App() {
         >
           {page === "play" ? (
             <Game update={update} />
-          ) : page === "party" || page === "name" ? (
+          ) : page === "party" ? (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -285,33 +358,26 @@ function App() {
                   .split(",")
                   .map((n) => n.trim())
                   .filter(Boolean);
-                if (page === "party") {
-                  if (new Set(names).size !== names.length || names.length < 2)
-                    return alert("הזינו לפחות שני שמות שונים");
-                  players = names.map((name) => ({
-                    name,
-                    totalScore: 0,
-                    streak: 0,
-                  }));
-                } else {
-                  if (!names[0]) return;
-                  players = [];
-                  update({ name: names[0] });
-                }
+                if (new Set(names).size !== names.length || names.length < 2)
+                  return alert("הזינו לפחות שני שמות שונים");
+                players = names.map((name) => ({
+                  name,
+                  totalScore: 0,
+                  streak: 0,
+                }));
                 go("play");
               }}
             >
-              <h1>{page === "party" ? "ערב עם חברים" : "איך קוראים לך?"}</h1>
+              <h1>ערב עם חברים</h1>
               <p>
-                {page === "party"
-                  ? "שמות השחקנים מופרדים בפסיקים • 3 תורות לכל שחקן • לפי הבחירות במסך הבית"
-                  : "השם וההישגים יישמרו במכשיר הזה"}
+                שמות השחקנים מופרדים בפסיקים • 3 תורות לכל שחקן • לפי הבחירות
+                במסך הבית
               </p>
               <input
                 name="names"
                 required
-                maxLength={page === "party" ? 100 : 24}
-                placeholder={page === "party" ? "נועה, עומר, יעל" : "השם שלך"}
+                maxLength={100}
+                placeholder="נועה, עומר, יעל"
               />
               <button className="cta">מתחילים לשחק</button>
             </form>
@@ -347,7 +413,12 @@ function Profile({ page, update }) {
   if (page === "profile")
     return (
       <>
-        <PlayerCard profile={profile} update={update} />
+        <PlayerCard
+          profile={profile}
+          update={update}
+          connected={!!account.id}
+        />
+        <Account account={account} />
         <ArtistPicker
           artists={profile.artists}
           onChange={(artists) => update({ artists })}
@@ -434,6 +505,28 @@ function Publish() {
       say("הפרסום נכשל. בדקו את פרטי ההתחברות ואת החיבור לרשת.");
     }
   }
+  if (account.id)
+    return (
+      <>
+        <button
+          className="cta"
+          onClick={async () => {
+            const { error } = await cloudApi
+              .from("tunify_scores")
+              .upsert({
+                player: account.id,
+                name: profile.name,
+                points: profile.totalScore,
+              });
+            if (error) say("הפרסום נכשל. נסו שוב.");
+            else go("social");
+          }}
+        >
+          פרסום השם והניקוד בטבלה הציבורית
+        </button>
+        <p>{notice}</p>
+      </>
+    );
   return !open ? (
     <button className="cta" onClick={() => show(true)}>
       פרסום השם והניקוד בטבלה הציבורית
@@ -891,4 +984,54 @@ function Game({ update }) {
     </>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+async function boot() {
+  const app = createRoot(document.getElementById("root"));
+  const query = new URLSearchParams(location.search);
+  const code = query.get("code");
+  if (
+    db &&
+    (localStorage.getItem(cloudKey) ||
+      code ||
+      query.has("error") ||
+      location.hash.startsWith("#error"))
+  ) {
+    app.render(<main className="panel">טוענים את הפרופיל…</main>);
+    try {
+      const api = await googleClient();
+      if (query.has("error") || location.hash.startsWith("#error"))
+        throw Error();
+      if (code) {
+        const { error } = await api.auth.exchangeCodeForSession(code);
+        if (error) throw error;
+      }
+      const {
+        data: { session },
+      } = await api.auth.getSession();
+      if (session) {
+        const user = session.user;
+        const store = syncStore(api, user.id, localStorage, (status) => {
+          account.status = status;
+          refreshAccount();
+        });
+        profile = await store.load(profile);
+        cloud = store;
+        account.id = user.id;
+        account.email = user.email;
+        window.addEventListener("online", () => cloud.flush());
+        api.auth.onAuthStateChange((event, next) => {
+          if (event === "SIGNED_OUT" || (next && next.user.id !== account.id))
+            location.replace(root.href);
+        });
+      }
+    } catch {
+      account.error =
+        "לא ניתן לטעון את החשבון. הפרופיל המקומי זמין. רעננו כדי לנסות שוב.";
+    }
+    if (code || query.has("error") || location.hash.startsWith("#error"))
+      history.replaceState(null, "", location.pathname);
+  }
+  if (route() === "name" && profile.name)
+    history.replaceState(null, "", root.href);
+  app.render(<App />);
+}
+boot();

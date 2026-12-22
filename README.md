@@ -15,3 +15,9 @@ The client estimates familiarity with four prior observations based on iTunes po
 ## Music search
 
 The original Base44 player and scorecard presentation is adapted in Original.jsx. Search starts locally and calls the iTunes API after a typing pause. Artist matching uses Apple IDs where available. Favorites and personal artist selections stay in local storage. Run python3 artist_ids.py after refreshing the bundled catalog. The Eurovision selection in eurovision.py matches a curated set of participating songs by artist and title and uses the contest year. Available recordings can differ from the live performance.
+
+## Account and routing
+
+The organization root is reserved. Publish dist under tunify/ on the organization Pages branch. Do not overwrite unrelated folders. The personal repository's Pages deployment is a project site, so it serves dist directly.
+
+The guest profile remains in localStorage. To enable account sync configure Google in Supabase Auth, enable the provider and allow https://created-byai.github.io/tunify/ as an OAuth return URL. Register https://hikudbdzxqpfiekgeodq.supabase.co/auth/v1/callback in the web OAuth client at Google. Store OAuth secrets only in provider settings. The login button appears automatically when the Auth settings endpoint reports Google enabled. Signed-in users restore at page load. Concurrent revisions prompt a choice. Cloud profiles use private RLS rows and public leaderboard publication is a separate action.

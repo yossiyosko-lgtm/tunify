@@ -349,3 +349,52 @@
     padding: 8px 0;
   }
 }
+.account-box {
+  border: 1px solid #ffffff17;
+  background: #151816;
+  padding: 15px 18px;
+  border-radius: 20px;
+  margin: 16px 0;
+  text-align: center;
+}
+.account-box small {
+  display: block;
+  color: #bbc6be;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.account-box button,
+.account-box > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 8px auto;
+  color: #71ea9b;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.account-box .google-btn {
+  width: 100%;
+  background: #fff;
+  color: #141414;
+  font-weight: bold;
+  border-radius: 26px;
+  padding: 10px;
+  margin: 0 auto 10px;
+}
+.google-btn b {
+  font: bold 20px Arial;
+  color: #2366db;
+}
+.welcome > svg {
+  margin: auto;
+  color: #1ed760;
+}
+.welcome .cta:disabled {
+  opacity: 0.55;
+}
+.welcome input {
+  font-size: 16px;
+}
