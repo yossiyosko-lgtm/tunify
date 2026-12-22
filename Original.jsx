@@ -271,6 +271,7 @@ function De({
                       : `ירדו ${-s.total} נקודות על הדילוג.`
                   : `הזמן נגמר. שינוי בניקוד: ${s.total} נק׳.`,
           }),
+      e.rankProgress,
       (0, y.jsxs)(`button`, {
         type: `button`,
         onClick: n,

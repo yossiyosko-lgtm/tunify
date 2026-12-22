@@ -59,7 +59,7 @@ export async function makeCard(p, { rows = [], id, failed }) {
     }
     if (!part) {
       text(p.name, 1010, 222, 62, white, "right", 620);
-      text(rank(p.totalScore).label, 70, 216, 40, green, "left");
+      text(rank(p.totalScore).label, 70, 216, 40, green, "left", 320);
       box(265, 198, "#15382f");
       for (const [i, [value, label]] of [
         [fmt(p.totalScore), "נקודות"],

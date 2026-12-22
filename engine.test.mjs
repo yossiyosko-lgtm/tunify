@@ -94,8 +94,19 @@ test("profile rebuilds streaks in chronological order and only times correct ans
   });
   assert.equal(countRound(s, "skip", 200, 0).fastest, 1000);
   assert.equal(rank(800).progress, 0);
-  assert.equal(rank(22000).progress, 1);
-  assert.equal(rank(22000).next, undefined);
+  assert.equal(rank(22000).progress, 0);
+  assert.equal(rank(22000).next.min, 25000);
+});
+test("rank milestones always lead to another goal", () => {
+  assert.equal(rank(100000).label, "היכל התהילה");
+  for (let score = 22000; score <= 250000; score += 3000) {
+    const r = rank(score);
+    assert.equal(r.min, score);
+    assert.equal(r.next.min, score + 3000);
+    assert.equal(rank(score - 1).level + 1, r.level);
+    assert.equal(rank(score + 2999).label, r.label);
+    assert.notEqual(r.next.label, r.label);
+  }
 });
 test("late Apple results preserve all visible rows, including order and identity", () => {
   const local = [

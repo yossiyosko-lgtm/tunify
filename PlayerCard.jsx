@@ -75,7 +75,7 @@ export function PlayerCard({ profile: p, update, connected, loadBoard }) {
               <Pencil size={15} />
             </button>
             <strong>
-              {r.emoji} {r.label}
+              {r.emoji} {r.label} · דרגה {r.level}
             </strong>
           </div>
         </div>
@@ -118,14 +118,8 @@ export function PlayerCard({ profile: p, update, connected, loadBoard }) {
           <b>{fmt(p.totalScore)}</b> ניקוד כולל
         </div>
         <div className="level-line">
-          <span>
-            {r.next
-              ? "הדרגה הבאה · " + r.next.label
-              : "הגעת לדרגה הגבוהה ביותר"}
-          </span>
-          <span>
-            {r.next ? fmt(r.next.min - p.totalScore) + " נק׳ נותרו" : "👑"}
-          </span>
+          <span>הדרגה הבאה · {r.next.label}</span>
+          <span>{fmt(r.next.min - p.totalScore)} נק׳ נותרו</span>
         </div>
         <progress max="1" value={r.progress} aria-label="התקדמות בדרגה" />
       </div>

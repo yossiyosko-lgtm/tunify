@@ -7,7 +7,7 @@ import { scoreSync } from "./leaderboard.mjs";
 import { Account, Welcome } from "./Account";
 import { syncStore } from "./account.mjs";
 import { PlayerCard, Community } from "./PlayerCard";
-import { recover, countRound } from "./stats.mjs";
+import { recover, countRound, rank } from "./stats.mjs";
 import { Disc, Timeline, colorFor, warning, Result } from "./Original";
 import SongSearch from "./SongSearch";
 import { ArtistPicker } from "./ArtistPicker";
@@ -560,6 +560,26 @@ function Profile({ page, update }) {
     </>
   );
 }
+function RankProgress({ score, points }) {
+  const r = rank(score),
+    promoted = score - points < r.min;
+  return (
+    <div
+      className={"rank-progress" + (promoted ? " promoted" : "")}
+      role="status"
+    >
+      <strong>
+        {r.emoji} {promoted ? "עלית לדרגה " + r.level + "!" : "דרגה " + r.level}{" "}
+        · {r.label}
+      </strong>
+      <progress value={r.progress} max={1} aria-label="התקדמות בדרגה" />
+      <span>
+        עוד {(r.next.min - score).toLocaleString("en-US")} נק׳ לדרגת{" "}
+        {r.next.label}
+      </span>
+    </div>
+  );
+}
 function Game({ update }) {
   const special = useRef(null);
   const [round, setRound] = useState(null),
@@ -1046,6 +1066,9 @@ function Game({ update }) {
           <Result
             result={{
               kind: result.outcome,
+              rankProgress: !party && (
+                <RankProgress score={p.totalScore} points={result.points} />
+              ),
               correct: result.outcome === "correct",
               entry: {
                 ...song,
