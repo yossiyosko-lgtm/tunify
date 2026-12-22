@@ -4,7 +4,7 @@
   "description": "",
   "scripts": {
     "test": "node --test",
-    "build": "vite build --base=./",
+    "build": "vite build --base=./ && node routes.mjs",
     "dev": "vite"
   },
   "keywords": [],

@@ -11,14 +11,9 @@ import {
   Users as _,
   Flame as v,
 } from "lucide-react";
-const i = ({ to, ...props }) => <a href={"#" + to} {...props} />;
+const i = ({ to, ...props }) => <a href={"." + to + "/"} {...props} />;
 const f = (...parts) => parts.filter(Boolean).join(" ");
-const E = (score) =>
-  score >= 6000
-    ? { emoji: "🎼", label: "אוזן מוזיקלית" }
-    : score >= 800
-      ? { emoji: "🎵", label: "חובב מוזיקה" }
-      : { emoji: "🎧", label: "מאזין מתחיל" };
+import { rank as E } from "./stats.mjs";
 const C = [
     { id: `all`, label: `הכל`, hint: `כל העשורים` },
     { id: "50s", label: "שנות ה-50", hint: "1950–1959" },

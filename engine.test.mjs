@@ -74,3 +74,25 @@ test("blank guesses show nothing and localized versions match the same artist", 
   assert.equal(isMatch(song, other), true);
   assert.equal(isMatch(song, { ...other, artistId: 55 }), false);
 });
+import { recover, countRound, rank } from "./stats.mjs";
+test("profile rebuilds streaks in chronological order and only times correct answers", () => {
+  const s = recover(
+    [
+      { outcome: "timeout", ms: 30000 },
+      { outcome: "correct", ms: 1000 },
+      { outcome: "correct", ms: 3000 },
+    ],
+    0,
+  );
+  assert.deepEqual(s, {
+    rounds: 3,
+    hits: 2,
+    totalMs: 4000,
+    fastest: 1000,
+    best: 2,
+  });
+  assert.equal(countRound(s, "skip", 200, 0).fastest, 1000);
+  assert.equal(rank(800).progress, 0);
+  assert.equal(rank(22000).progress, 1);
+  assert.equal(rank(22000).next, undefined);
+});

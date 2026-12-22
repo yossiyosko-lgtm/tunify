@@ -1,0 +1,351 @@
+.account {
+  width: min(94%, 650px);
+  margin: 26px auto 60px;
+  color: #f5faf7;
+}
+.player,
+.community,
+.account .artists {
+  border: 1px solid #ffffff14;
+  border-radius: 26px;
+  background: #121413;
+  overflow: hidden;
+}
+.sleeve {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 12% 0%, #29734d, transparent 61%),
+    linear-gradient(155deg, #133827, #0f1a14 85%);
+  overflow: hidden;
+  padding: 26px 28px 21px;
+}
+.record {
+  position: absolute;
+  width: 310px;
+  height: 310px;
+  border-radius: 50%;
+  top: -91px;
+  left: -43px;
+  background:
+    radial-gradient(
+      circle,
+      black 0 2%,
+      #41d47b 2.4% 13%,
+      #228650 13.2% 16%,
+      transparent 16.2%
+    ),
+    repeating-radial-gradient(#101a13 0 2px, #273a2c 2.4px 3px);
+  box-shadow: 0 16px 50px #03190f99;
+  z-index: -2;
+}
+.record:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 20deg,
+    transparent 0 40deg,
+    #ffffff20 64deg,
+    transparent 89deg 180deg
+  );
+}
+.sleeve:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(0deg, #101e17 1%, transparent 52%),
+    linear-gradient(90deg, transparent 10%, #11291dba 52%, #13291c 80%);
+}
+.identity,
+.rename,
+.points,
+.level-line,
+.player a,
+.actions button,
+.save-name,
+.community h2,
+.community a,
+.community div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.identity {
+  gap: 15px;
+}
+.identity > div {
+  min-width: 0;
+}
+.rename {
+  max-width: 100%;
+  font-weight: 900;
+  font-size: clamp(22px, 4vw, 29px);
+}
+.rename bdi {
+  overflow-wrap: anywhere;
+}
+.rename svg {
+  flex: none;
+  color: #ffffff99;
+}
+.identity strong {
+  font-size: 14px;
+  color: #75ed9d;
+}
+.face {
+  font-size: 33px;
+  width: 68px;
+  height: 68px;
+  flex: none;
+  border: 1px solid #7cf5a988;
+  border-radius: 50%;
+  background: #0d1711;
+}
+.player form {
+  margin-top: 15px;
+  padding: 14px;
+  background: #101a16;
+  border: 1px solid #ffffff18;
+  border-radius: 16px;
+}
+.player input,
+.account .artists input,
+.account > form input {
+  width: 100%;
+  padding: 12px 16px;
+  color: white;
+  border: 1px solid #ffffff26;
+  border-radius: 24px;
+  background: #ffffff08;
+  font-size: 16px;
+}
+.faces {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  margin: 10px auto;
+  gap: 3px;
+}
+.faces button {
+  font-size: 21px;
+  padding: 4px;
+  border-radius: 10px;
+}
+.faces button[aria-pressed="true"],
+.faces button:hover {
+  background: #1ed76038;
+}
+.save-name,
+.community a {
+  font-weight: 700;
+  color: #5ae98f;
+  margin-top: 10px;
+}
+.points {
+  margin: 22px 0 12px;
+  font-size: 14px;
+  color: #b6cbbd;
+  align-items: baseline;
+}
+.points b {
+  font-size: 42px;
+  line-height: 1.1;
+  letter-spacing: -1px;
+  color: #fff;
+}
+.level-line,
+.community div {
+  justify-content: space-between;
+  font-size: 13px;
+  color: #d4e5da;
+}
+.player progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 7px;
+  border-radius: 20px;
+  overflow: hidden;
+  margin-top: 8px;
+  background: #ffffff1f;
+  accent-color: #39dc74;
+}
+.player progress::-webkit-progress-bar {
+  background: #ffffff0d;
+}
+.player progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #7cf6a5, #19ba54);
+  border-radius: 12px;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 16px;
+}
+.metrics div {
+  background: #ffffff05;
+  text-align: center;
+  padding: 14px 2px;
+  border-radius: 16px;
+  border: 1px solid #ffffff08;
+}
+.metrics svg {
+  margin: auto;
+  color: #57df87;
+}
+.metrics div:nth-child(4) svg {
+  color: #ffab66;
+}
+.metrics b {
+  display: block;
+  font-size: 22px;
+  margin: 4px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.metrics span,
+.player small,
+.community small {
+  font-size: 13px;
+  color: #ffffffa8;
+}
+.library,
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 16px;
+}
+.player a,
+.actions button {
+  justify-content: center;
+  border-radius: 32px;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 11px 4px;
+  gap: 6px;
+}
+.library a {
+  color: #dee8e1;
+}
+.library svg {
+  color: #54da81;
+}
+.library a:hover,
+.actions button:hover {
+  background: #ffffff0a;
+}
+.actions a {
+  background: #1ed760;
+  color: #071309;
+}
+.actions button {
+  border: 1px solid #ffffff24;
+}
+.player small {
+  display: block;
+  text-align: center;
+  margin: 12px 0 16px;
+  font-size: 11px;
+  color: #ffffff85;
+}
+.community,
+.account .artists {
+  padding: 22px;
+  margin: 16px 0;
+}
+.community h2 {
+  font-size: 20px;
+  font-weight: 800;
+}
+.community h2 svg,
+.community b {
+  color: #4de083;
+}
+.community div {
+  padding: 6px 0;
+}
+.community small {
+  display: block;
+  margin: 8px 0;
+}
+.community article {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin: 15px 0;
+}
+.community h3 {
+  font-size: 14px;
+  font-weight: 700;
+}
+.community bdi {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.community article section {
+  min-width: 0;
+}
+.account .artists input {
+  margin: 14px 0;
+}
+.account > form {
+  display: grid;
+  gap: 10px;
+}
+@media (max-width: 520px) {
+  .account {
+    margin-top: 12px;
+  }
+  .sleeve {
+    padding: 20px 17px;
+  }
+  .record {
+    width: 225px;
+    height: 225px;
+    left: -52px;
+    top: -44px;
+  }
+  .face {
+    width: 54px;
+    height: 54px;
+    font-size: 27px;
+  }
+  .identity {
+    gap: 10px;
+  }
+  .metrics,
+  .library,
+  .actions {
+    margin: 10px;
+  }
+  .metrics {
+    gap: 5px;
+  }
+  .metrics b {
+    font-size: 19px;
+  }
+  .metrics span,
+  .level-line,
+  .player a,
+  .actions button {
+    font-size: 12px;
+  }
+  .actions {
+    grid-template-columns: 0.85fr 1.15fr;
+  }
+  .community,
+  .account .artists {
+    padding: 17px;
+  }
+  .points b {
+    font-size: 35px;
+  }
+  .library a {
+    padding: 8px 0;
+  }
+}

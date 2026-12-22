@@ -1,3 +1,5 @@
+import { PlayerCard, Community } from "./PlayerCard";
+import { recover, countRound } from "./stats.mjs";
 import { Disc, Timeline, colorFor, warning, Result } from "./Original";
 import SongSearch from "./SongSearch";
 import { ArtistPicker } from "./ArtistPicker";
@@ -37,8 +39,31 @@ function save(k, v) {
   localStorage.setItem(k, JSON.stringify(v));
   return v;
 }
-const go = (p) => (location.hash = "/" + p);
-const route = () => location.hash.slice(2) || "";
+const root = new URL("./", document.baseURI);
+const base =
+  document.querySelector("base") ??
+  document.head.appendChild(document.createElement("base"));
+base.href = root.href;
+const paths = [
+  "profile",
+  "name",
+  "history",
+  "favorites",
+  "party",
+  "social",
+  "play",
+];
+const route = () => location.pathname.slice(root.pathname.length).split("/")[0];
+const href = (p) => new URL(p ? p + "/" : "./", root).href;
+function go(p) {
+  history.pushState(null, "", href(p));
+  window.dispatchEvent(new Event("popstate"));
+}
+if (location.hash.startsWith("#/")) {
+  const legacy = location.hash.slice(2).split("/")[0];
+  if (!legacy || paths.includes(legacy))
+    history.replaceState(null, "", href(legacy));
+}
 let settings = read("settings", {
   genre: "mixed",
   decade: "all",
@@ -51,6 +76,12 @@ let profile = read("player", {
   favorites: [],
   streak: 0,
 });
+if (!profile.stats) {
+  profile.stats = recover(profile.history, profile.streak);
+  profile.fastestMs = profile.stats.fastest;
+  profile.deviceId = crypto.randomUUID();
+  save("player", profile);
+}
 if (!profile.artists) {
   profile.artists = profile.favorites.reduce(
     (list, song) => addArtist(list, fromSong(song)),
@@ -85,7 +116,7 @@ const rpc = async (name, data) => {
     signal: AbortSignal.timeout(9000),
   });
   if (!res.ok) throw Error(res.status);
-  if (name === "discovery") return res.json();
+  if (name === "discovery" || name === "tunify_community") return res.json();
 };
 async function refreshSongs(started) {
   const { genre, decade } = settings;
@@ -155,12 +186,48 @@ function App() {
     refresh((x) => x + 1);
   };
   useEffect(() => {
-    window.onhashchange = () => {
+    function navigate(e) {
+      const a = e.target.closest("a");
+      if (
+        !a ||
+        a.target ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        e.metaKey ||
+        e.button !== 0 ||
+        !a.href.startsWith(root.href)
+      )
+        return;
+      const page = a.href.slice(root.href.length).replace(/\/$/, "");
+      if (!page || paths.includes(page)) {
+        e.preventDefault();
+        go(page);
+      }
+    }
+    document.addEventListener("click", navigate);
+    window.onpopstate = () => {
       audio.pause();
       set(route());
       window.scrollTo(0, 0);
     };
+    return () => {
+      document.removeEventListener("click", navigate);
+      window.onpopstate = null;
+    };
   }, []);
+  useEffect(() => {
+    document.title =
+      ({
+        profile: "הפרופיל שלי",
+        history: "היסטוריה",
+        favorites: "מועדפים",
+        party: "ערב עם חברים",
+        social: "חברתי",
+        name: "שם השחקן",
+        play: "זיהוי שירים",
+      }[page] || "טריוויה מוזיקלית") + " · Tunify";
+  }, [page]);
   const start = () => {
     players = [];
     if (settings.genre === "mine" && !profile.artists.length)
@@ -171,18 +238,18 @@ function App() {
     <>
       <header>
         <div>
-          <a href="#/">
+          <a href={href("")}>
             <i>
               <Disc3 size={21} />
             </i>
             tunify
           </a>
           <nav>
-            <a href="#/">משחק חדש</a>
-            <a href="#/party">ערב עם חברים</a>
-            <a href="#/social">חברתי</a>
+            <a href={href("")}>משחק חדש</a>
+            <a href={href("party")}>ערב עם חברים</a>
+            <a href={href("social")}>חברתי</a>
           </nav>
-          <a href="#/profile">
+          <a href={href("profile")}>
             <Zap color="#1ed760" size={16} />
             {profile.totalScore} · {profile.name || "הפרופיל שלי"}
           </a>
@@ -202,7 +269,9 @@ function App() {
           className={
             page === "play"
               ? "arena mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-xl flex-col px-4 pb-8 pt-5"
-              : "panel"
+              : page === "profile"
+                ? "account"
+                : "panel"
           }
         >
           {page === "play" ? (
@@ -251,7 +320,7 @@ function App() {
           ) : (
             <Profile update={update} page={page} />
           )}
-          <a className="back" href="#/">
+          <a className="back" href={href("")}>
             חזרה לבחירת משחק <ArrowLeft size={16} />
           </a>
         </main>
@@ -259,22 +328,26 @@ function App() {
     </>
   );
 }
+async function community() {
+  const [data, local, euro] = await Promise.all([
+    rpc("tunify_community", {}),
+    catalog,
+    euroSongs().catch(() => []),
+  ]);
+  const byId = new Map(
+    [...(local || []), ...euro, ...profile.history].map((s) => [s.id, s]),
+  );
+  data.songs = data.songs
+    .map((s) => ({ ...s, title: s.title || byId.get(s.track)?.title }))
+    .filter((s) => s.title)
+    .slice(0, 5);
+  return data;
+}
 function Profile({ page, update }) {
-  const h = profile.history,
-    correct = h.filter((x) => x.outcome === "correct");
-  return (
-    <>
-      <h1>{profile.name || "הפרופיל שלי"}</h1>
-      <p>
-        {profile.totalScore} נק׳ · {correct.length} זיהויים מתוך {h.length} ·
-        רצף {profile.streak}
-      </p>
-      <div className="links">
-        <a href="#/history">היסטוריה</a>
-        <a href="#/favorites">♡ מועדפים</a>
-        <a href="#/name">שינוי שם</a>
-      </div>
-      {page === "profile" && (
+  if (page === "profile")
+    return (
+      <>
+        <PlayerCard profile={profile} update={update} />
         <ArtistPicker
           artists={profile.artists}
           onChange={(artists) => update({ artists })}
@@ -284,8 +357,29 @@ function Profile({ page, update }) {
             go(profile.name ? "play" : "name");
           }}
         />
+        {db && profile.name && <Publish />}
+        {db && <Community load={community} />}
+      </>
+    );
+  const h = profile.history;
+  return (
+    <>
+      <h1>{page === "favorites" ? "מועדפים" : "היסטוריה"}</h1>
+      <p>
+        {profile.totalScore} נק׳ · {profile.stats.hits} זיהויים מתוך{" "}
+        {profile.stats.rounds} · רצף {profile.streak}
+      </p>
+      <div className="links">
+        <a href={href("history")}>היסטוריה</a>
+        <a href={href("favorites")}>♡ מועדפים</a>
+        <a href={href("profile")}>הפרופיל שלי</a>
+      </div>
+      {page === "favorites" && !profile.favorites.length && (
+        <p>עדיין אין שירים שמורים. לחצו על הלב בסוף סיבוב כדי לשמור שיר.</p>
       )}
-      {db && profile.name && <Publish />}
+      {page === "history" && !h.length && (
+        <p>כאן יופיעו תוצאות הסיבובים שלכם.</p>
+      )}
       {(page === "favorites" ? profile.favorites : h).map((s, i) => (
         <div className="row" key={i}>
           <a href={s.link} target="_blank" rel="noreferrer">
@@ -406,9 +500,10 @@ function Game({ update }) {
     [wrong, miss] = useState([]),
     [number, count] = useState(1);
   function recognize(familiar) {
-    const deviceKey = "voter:" + (party ? p.name : profile.name);
+    const deviceKey = "voter:" + (party ? p.name : profile.deviceId);
     const device =
-      read(deviceKey, null) ?? save(deviceKey, crypto.randomUUID());
+      read(deviceKey, null) ??
+      save(deviceKey, read("voter:" + p.name, null) ?? crypto.randomUUID());
     const id = round.song.id;
     const key = device + ":" + id;
     pending[key] = {
@@ -550,6 +645,10 @@ function Game({ update }) {
       totalScore: p.totalScore + points,
       streak: outcome === "correct" ? p.streak + 1 : 0,
     };
+    if (!party) {
+      data.stats = countRound(profile.stats, outcome, ms, data.streak);
+      data.fastestMs = data.stats.fastest;
+    }
     if (party) Object.assign(p, data);
     else
       update({
@@ -625,7 +724,7 @@ function Game({ update }) {
       <>
         <p>{msg}</p>
         {genre === "mine" && (
-          <a className="cta" href="#/profile">
+          <a className="cta" href={href("profile")}>
             בחירת זמרים בפרופיל
           </a>
         )}
