@@ -1,3 +1,4 @@
+import { identity } from "./supabase/functions/tunify-register/identity.mjs";
 import { dayKey, signatures, unused, selectDaily } from "./daily.mjs";
 import { genres, periods } from "./Home";
 import { Board, Visibility } from "./Leaderboard";
@@ -40,16 +41,49 @@ let cloud,
   refreshAccount = () => {};
 const account = {
   status: "ready",
-  async login() {
-    const api = await googleClient();
-    const { error } = await api.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: "https://created-byai.github.io/tunify/",
-        queryParams: { prompt: "select_account" },
-      },
+  async password(username, password, register) {
+    const email = identity(username);
+    if (!email)
+      return "בחרו שם משתמש באורך 3–18 תווים בעברית, באנגלית, בספרות או בקו תחתון.";
+    if (password.length < 8 || new TextEncoder().encode(password).length > 72)
+      return "יש לבחור לפחות 8 תווים ועד 72 בתים לסיסמה.";
+    const api = await authClient();
+    if (register) {
+      const response = await fetch(
+        env.VITE_SUPABASE_URL + "/functions/v1/tunify-register",
+        {
+          method: "POST",
+          headers: {
+            apikey: env.VITE_SUPABASE_ANON_KEY,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ username, password }),
+          signal: AbortSignal.timeout(20000),
+        },
+      );
+      if (response.status === 409)
+        return "שם המשתמש תפוס. נסו להתחבר או בחרו שם אחר.";
+      if (response.status === 429)
+        return "יותר מדי ניסיונות. נסו שוב מאוחר יותר.";
+      if (!response.ok) throw Error();
+    }
+    const { data, error } = await api.auth.signInWithPassword({
+      email,
+      password,
     });
-    if (error) throw error;
+    if (error)
+      return register
+        ? "החשבון נוצר. נסו להתחבר שוב."
+        : error.status === 400
+          ? "שם המשתמש או הסיסמה שגויים."
+          : "לא הצלחנו להתחבר. נסו שוב מאוחר יותר.";
+    if (register) {
+      const store = syncStore(api, data.user.id, localStorage, () => {});
+      await store.load({ ...profile, name: profile.name || username.trim() });
+      await store.flush();
+      if (!store.dirty()) localStorage.removeItem("player");
+    }
+    location.replace(root.href);
   },
   async logout() {
     await cloud?.flush();
@@ -74,7 +108,7 @@ const account = {
     }
   },
 };
-async function googleClient() {
+async function authClient() {
   return (cloudApi ??= (await import("@supabase/supabase-js")).createClient(
     env.VITE_SUPABASE_URL,
     env.VITE_SUPABASE_ANON_KEY,
@@ -158,6 +192,8 @@ async function loadSongs() {
 }
 const catalog = loadSongs().catch(() => null);
 const audio = new Audio();
+const preload = new Audio();
+preload.preload = "auto";
 const extras = new Map();
 let votes = read("votes", {});
 const rpc = async (name, data) => {
@@ -736,8 +772,6 @@ function Game({ update }) {
   function finish(outcome) {
     if (lock.current || !round) return;
     lock.current = true;
-    audio.pause();
-    play(false);
     const ms = Math.round(audio.currentTime * 1000);
     if (ms >= 30000) outcome = "timeout";
     const points = score(
@@ -779,7 +813,11 @@ function Game({ update }) {
       penalty: attempts.current.size * 25,
     });
     window.scrollTo(0, 0);
-    audio.onended = audio.onplaying = audio.onerror = audio.onwaiting = null;
+    audio.onwaiting = audio.onerror = null;
+    audio.onended = () => play(false);
+    audio.onplaying = () => play(true);
+    if (audio.ended) play(false);
+    else if (audio.paused) audio.play().catch(() => play(false));
     if (
       !navigator.connection?.saveData &&
       (!party || number < players.length * 3)
@@ -791,7 +829,7 @@ function Game({ update }) {
         difficulty,
         votes,
       )?.song;
-      if (prepared.current) audio.src = prepared.current.url;
+      if (prepared.current) preload.src = prepared.current.url;
     }
   }
   function playSample() {
@@ -965,6 +1003,19 @@ function Game({ update }) {
       </p>
       {result ? (
         <>
+          <button
+            className="preview-control"
+            onClick={() => {
+              if (audio.paused) {
+                audio.play().catch(() => play(false));
+              } else {
+                audio.pause();
+                play(false);
+              }
+            }}
+          >
+            {playing ? "השהיית הדגימה" : "ניגון הדגימה"}
+          </button>
           <Result
             result={{
               kind: result.outcome,
@@ -1098,7 +1149,7 @@ async function boot() {
   ) {
     app.render(<main className="panel">טוענים את הפרופיל…</main>);
     try {
-      const api = await googleClient();
+      const api = await authClient();
       if (query.has("error") || location.hash.startsWith("#error"))
         throw Error();
       if (code) {
@@ -1117,7 +1168,7 @@ async function boot() {
         profile = await store.load(profile);
         cloud = store;
         account.id = user.id;
-        account.email = user.email;
+        account.email = user.user_metadata?.username || user.email;
         window.addEventListener("online", () => cloud.flush());
         api.auth.onAuthStateChange((event, next) => {
           if (event === "SIGNED_OUT" || (next && next.user.id !== account.id))

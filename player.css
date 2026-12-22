@@ -466,3 +466,43 @@
   margin: 10px auto;
   color: #bccec2;
 }
+.account-box button[aria-pressed] {
+  border: 1px solid #ffffff26;
+  border-radius: 24px;
+  padding: 9px 14px;
+  margin: 6px 0;
+}
+.account-box button[aria-pressed="true"] {
+  background: #1ed76024;
+  border-color: #1ed760;
+}
+.account-box .credentials {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.credentials input {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  background: #090e0c;
+  color: white;
+  border: 1px solid #ffffff30;
+  border-radius: 14px;
+  padding: 12px;
+}
+.account-box .credentials .cta {
+  background: #1ed760;
+  color: #07120b;
+  margin: 3px 0;
+  width: 100%;
+}
+.preview-control {
+  display: block;
+  margin: 10px auto;
+  color: #71ea9b;
+  font-size: 14px;
+  border: 1px solid #ffffff26;
+  padding: 6px 16px;
+  border-radius: 24px;
+}

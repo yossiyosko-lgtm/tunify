@@ -20,7 +20,7 @@ The original Base44 player and scorecard presentation is adapted in Original.jsx
 
 The organization root is reserved. Publish dist under tunify/ on the organization Pages branch. Do not overwrite unrelated folders. The personal repository's Pages deployment is a project site, so it serves dist directly.
 
-The guest profile remains in localStorage. To enable account sync configure Google in Supabase Auth, enable the provider and allow https://created-byai.github.io/tunify/ as an OAuth return URL. Register https://hikudbdzxqpfiekgeodq.supabase.co/auth/v1/callback in the web OAuth client at Google. Store OAuth secrets only in provider settings. The login button appears automatically when the Auth settings endpoint reports Google enabled. Signed-in users restore at page load. Concurrent revisions prompt a choice. Cloud profiles use private RLS rows and public leaderboard publication is a separate action.
+Guest play uses localStorage. Registration moves the active guest profile to Supabase Auth and tunify_profiles. Enable email/password auth and deploy tunify-register with --no-verify-jwt for pre-login calls. It validates the publishable key and applies a server-side signup limit. The service role stays in the Edge Function. Internal .invalid identifiers do not support password recovery by mail.
 
 ## Browser leaderboard
 

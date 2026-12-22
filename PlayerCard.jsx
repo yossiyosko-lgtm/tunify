@@ -183,7 +183,7 @@ export function PlayerCard({ profile: p, update, connected }) {
       </div>
       {notice && <small role="status">{notice}</small>}
       <small>
-        {connected ? "פרופיל Google" : "הפרופיל שמור במכשיר הזה"} ·{" "}
+        {connected ? "פרופיל Tunify" : "הפרופיל שמור במכשיר הזה"} ·{" "}
         <bdi>{p.deviceId.slice(0, 8)}</bdi>
       </small>
     </section>

@@ -1,49 +1,104 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { CloudCheck, CloudOff, LogOut, Disc3 } from "lucide-react";
-const env = import.meta.env;
-let checking;
-function available() {
-  if (!env.VITE_SUPABASE_URL) return Promise.resolve(false);
-  return (checking ??= fetch(env.VITE_SUPABASE_URL + "/auth/v1/settings", {
-    headers: { apikey: env.VITE_SUPABASE_ANON_KEY },
-    cache: "no-store",
-    signal: AbortSignal.timeout(6500),
-  })
-    .then((r) => r.json())
-    .then((s) => !!s.external?.google)
-    .catch(() => false));
-}
 export function Account({ account }) {
-  const [enabled, set] = useState(null),
-    [msg, say] = useState("");
-  useEffect(() => {
-    if (!account.id) available().then(set);
-  }, [account.id]);
-  async function login() {
+  const [mode, setMode] = useState(""),
+    [msg, say] = useState(""),
+    [busy, setBusy] = useState(false);
+  const register = mode === "register";
+  function switchTo(next) {
+    say("");
+    setMode(next);
+  }
+  async function submit(e) {
+    e.preventDefault();
+    if (busy) return;
+    const f = new FormData(e.currentTarget);
+    if (register && f.get("password") !== f.get("confirm"))
+      return say("הסיסמאות אינן זהות.");
+    setBusy(true);
+    say("");
     try {
-      await account.login();
+      const error = await account.password(
+        f.get("username"),
+        f.get("password"),
+        register,
+      );
+      if (error) {
+        say(error);
+        setBusy(false);
+      }
     } catch {
-      say("ההתחברות לא הצליחה. אפשר להמשיך בדפדפן ולנסות שוב מאוחר יותר.");
+      say("לא הצלחנו להתחבר לשרת. בדקו את החיבור ונסו שוב.");
+      setBusy(false);
     }
   }
   if (!account.id)
     return (
-      <div className="account-box">
-        {enabled ? (
-          <button className="google-btn" onClick={login}>
-            <b>G</b>התחברות עם Google
-          </button>
-        ) : null}
-        <small>
-          {msg ||
-            account.error ||
-            (enabled === false
-              ? "הסנכרון עם Google אינו זמין כרגע. הפרופיל נשמר בדפדפן הזה."
-              : enabled
-                ? "בכניסה הראשונה הפרופיל יגובה לחשבון. אם כבר יש פרופיל בחשבון, הוא ייטען בנפרד."
-                : "בודקים זמינות סנכרון…")}
-        </small>
-      </div>
+      <section className="account-box">
+        <strong>משחקים בכמה מכשירים?</strong>
+        <small>הניקוד, ההיסטוריה והמועדפים נשמרים בחשבון.</small>
+        <div>
+          {[
+            ["login", "כניסה לחשבון"],
+            ["register", "יצירת חשבון"],
+          ].map(([id, label]) => (
+            <button
+              type="button"
+              key={id}
+              disabled={busy}
+              aria-pressed={mode === id}
+              onClick={() => switchTo(mode === id ? "" : id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {mode && (
+          <form key={mode} className="credentials" onSubmit={submit}>
+            <input
+              required
+              dir="auto"
+              name="username"
+              autoComplete="username"
+              placeholder="שם משתמש"
+              aria-label="שם משתמש"
+              minLength={3}
+              maxLength={18}
+            />
+            <input
+              required
+              dir="auto"
+              name="password"
+              type="password"
+              autoComplete={register ? "new-password" : "current-password"}
+              placeholder="סיסמה"
+              aria-label="סיסמה"
+              minLength={8}
+            />
+            {register && (
+              <>
+                <input
+                  required
+                  dir="auto"
+                  type="password"
+                  name="confirm"
+                  autoComplete="new-password"
+                  placeholder="אימות סיסמה"
+                  aria-label="אימות סיסמה"
+                />
+                <small>
+                  שם משתמש בן 3–18 תווים וסיסמה בת 8 תווים לפחות. הפרופיל הנוכחי
+                  יעבור לחשבון. שמרו את הסיסמה, אין שחזור במייל.
+                </small>
+              </>
+            )}
+            <button className="cta" disabled={busy}>
+              {busy ? "רק רגע…" : register ? "הרשמה ושמירה" : "התחברות"}
+            </button>
+          </form>
+        )}
+        <small role="alert">{msg || account.error}</small>
+      </section>
     );
   const { status } = account;
   return (

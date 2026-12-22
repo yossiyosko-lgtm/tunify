@@ -57,3 +57,12 @@ test("first login, restore from another browser, conflict resolution, guest sepa
   assert.equal(a.resolve(false).name, "עדן");
   assert.equal(guest.totalScore, 0);
 });
+
+import { identity } from "./supabase/functions/tunify-register/identity.mjs";
+test("username normalization for password login", () => {
+  assert.equal(identity("  Play_123 "), identity("play_123"));
+  assert.notEqual(identity("מוזיקה"), identity("מוסיקה"));
+  assert.match(identity("ש".repeat(18)), /^[a-z2-7]{1,64}@tunify\.invalid$/);
+  for (const name of ["xy", "a@b.c", "a b", "ש".repeat(19)])
+    assert.equal(identity(name), null);
+});
